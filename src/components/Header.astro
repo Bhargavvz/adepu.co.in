@@ -1,0 +1,153 @@
+---
+import { localPath, t } from '@/i18n'
+import { MORE_NAV, NAV } from '@/lib/nav'
+import { hasRole } from '@/shared/roles'
+import Icon from './Icon.astro'
+
+interface Props {
+  path: string
+}
+const { path } = Astro.props
+const { locale, viewer } = Astro.locals
+const words = t(locale)
+const other = locale === 'te' ? 'en' : 'te'
+const is = (href: string) => (path === href || path.startsWith(`${href}/`) ? 'page' : undefined)
+
+const links = viewer
+  ? NAV.map(({ key, href }) => ({ label: words.nav[key], href }))
+  : [
+      { label: words.nav.about, href: '/about' },
+      { label: words.nav.tree, href: '/tree' },
+      { label: words.nav.stories, href: '/stories' },
+    ]
+const more = [...MORE_NAV, ...(hasRole(viewer, 'editor') ? [{ key: 'admin' as const, href: '/admin' }] : [])]
+---
+
+<header class="border-b border-edge no-print">
+  <div class="wrap flex min-h-16 flex-wrap items-center gap-x-1 py-2 sm:gap-x-3">
+    <a href={localPath(locale, viewer ? '/home' : '/')} class="mr-auto flex min-h-11 items-center gap-2.5" aria-label={words.site}>
+      <span class="text-walnut"><Icon name="tree" size={30} /></span>
+      <span class="name text-2xl">Adepu</span>
+      <span class="telugu hidden text-lg text-muted sm:inline" lang="te">ఆదెపు</span>
+    </a>
+
+    <nav aria-label={words.nav.main} class:list={['items-center gap-1', viewer ? 'hidden lg:flex' : 'order-last -ml-3 flex w-full sm:order-none sm:ml-0 sm:w-auto']}>
+      {links.map(({ label, href }) => (
+        <a class="tab" href={localPath(locale, href)} aria-current={is(href)}>{label}</a>
+      ))}
+      {viewer && (
+        <button class="tab" type="button" popovertarget="more-menu">
+          {words.nav.more}
+          <Icon name="down" size={14} />
+        </button>
+      )}
+    </nav>
+
+    {viewer && (
+      <button type="button" class="square" data-search aria-label={words.nav.search} aria-keyshortcuts="Control+K Meta+K">
+        <Icon name="search" />
+      </button>
+    )}
+    <button type="button" class="square" popovertarget="display-menu" aria-label={words.nav.display}>
+      <Icon name="display" />
+    </button>
+    <a
+      class="square text-base font-medium"
+      href={localPath(other, path === '/' ? '/' : path)}
+      hreflang={other}
+      lang={other}
+      aria-label={words.nav.language}
+    >
+      {locale === 'te' ? 'EN' : 'తె'}
+    </a>
+    {!viewer && (
+      <>
+        <a class="button quiet for-guests max-sm:px-2.5 max-sm:text-[0.9375rem]" href={localPath(locale, '/login')}>
+          <span class="sm:hidden">{words.nav.signInShort}</span>
+          <span class="max-sm:hidden">{words.nav.signIn}</span>
+        </a>
+        <a class="button quiet for-family max-sm:px-2.5 max-sm:text-[0.9375rem]" href={localPath(locale, '/home')}>{words.nav.home}</a>
+      </>
+    )}
+  </div>
+</header>
+
+{
+  viewer && (
+    <div id="more-menu" popover class="menu">
+      <nav aria-label={words.nav.more} class="grid">
+        {more.map(({ key, href }) => (
+          <a class="row" href={localPath(key === 'admin' ? 'en' : locale, href)} aria-current={is(href)}>{words.nav[key]}</a>
+        ))}
+        <button type="button" class="row border-t border-edge text-left" data-sign-out>{words.nav.signOut}</button>
+      </nav>
+    </div>
+  )
+}
+
+<div id="display-menu" popover class="menu">
+  <form class="grid gap-4 p-3" data-display>
+    <fieldset class="grid gap-2">
+      <legend class="label mb-2">{words.display.theme}</legend>
+      {(['auto', 'light', 'dark'] as const).map((value) => (
+        <label class="chip"><input type="radio" name="theme" value={value} class="accent-current" />{words.display[value]}</label>
+      ))}
+    </fieldset>
+    <fieldset class="grid gap-2">
+      <legend class="label mb-2">{words.display.size}</legend>
+      {(['normal', 'large'] as const).map((value) => (
+        <label class:list={['chip', { 'text-xl': value === 'large' }]}>
+          <input type="radio" name="text" value={value} class="accent-current" />{words.display[value]}
+        </label>
+      ))}
+    </fieldset>
+  </form>
+</div>
+
+<style>
+  .tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: 2.75rem;
+    padding-inline: 0.75rem;
+    border-bottom: 2px solid transparent;
+  }
+  .tab:hover {
+    border-color: var(--color-edge);
+  }
+  .tab[aria-current] {
+    border-color: var(--color-accent);
+  }
+  .square {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: var(--radius-sm);
+  }
+  .square:hover {
+    background: color-mix(in srgb, var(--color-walnut) 12%, transparent);
+  }
+  .menu {
+    position: fixed;
+    inset: 4.25rem var(--gutter) auto auto;
+    margin: 0;
+    width: min(18rem, calc(100vw - 2 * var(--gutter)));
+    max-height: calc(100dvh - 6rem);
+    overflow: auto;
+    border: 1px solid var(--color-muted);
+    border-radius: var(--radius-sm);
+    background: var(--color-sheet);
+    color: var(--color-ink);
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.375rem 1rem;
+  }
+  .row:is(:hover, [aria-current]) {
+    background: color-mix(in srgb, var(--color-walnut) 12%, transparent);
+  }
+</style>

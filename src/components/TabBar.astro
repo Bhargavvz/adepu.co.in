@@ -1,0 +1,64 @@
+---
+import { localPath, t } from '@/i18n'
+import { NAV } from '@/lib/nav'
+import Icon from './Icon.astro'
+
+interface Props {
+  path: string
+}
+const { path } = Astro.props
+const { locale } = Astro.locals
+const words = t(locale)
+---
+
+<nav class="bar no-print lg:hidden" aria-label={words.nav.main}>
+  {NAV.map(({ key, href }) => (
+    <a href={localPath(locale, href)} aria-current={path === href || path.startsWith(`${href}/`) ? 'page' : undefined}>
+      <Icon name={key} />
+      <span>{words.nav[key]}</span>
+    </a>
+  ))}
+  <button type="button" popovertarget="more-menu">
+    <Icon name="more" />
+    <span>{words.nav.more}</span>
+  </button>
+</nav>
+<div class="h-20 lg:hidden"></div>
+
+<style>
+  .bar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 40;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: 1px solid var(--color-muted);
+    background: var(--color-sheet);
+  }
+  .bar > * {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 0.125rem;
+    min-height: 3.75rem;
+    border-top: 3px solid transparent;
+    font-size: clamp(0.6875rem, 3.4vw, 0.75rem);
+    line-height: 1.2;
+  }
+  .bar span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .bar [aria-current] {
+    border-top-color: var(--color-accent);
+    font-weight: 500;
+  }
+  @media (min-width: 64rem) {
+    .bar {
+      display: none;
+    }
+  }
+</style>

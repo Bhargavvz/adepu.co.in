@@ -1,0 +1,23 @@
+---
+import { kolam } from '@/shared/kolam'
+
+interface Props {
+  seed: string
+  color?: string | undefined
+  radius?: number
+  draw?: boolean
+  class?: string
+}
+const { seed, color, radius = 3, draw = false, class: className } = Astro.props
+const { size, dots, loops } = kolam(seed, radius)
+---
+
+<svg
+  class:list={['kolam', { draw }, className]}
+  viewBox={`0 0 ${size} ${size}`}
+  style={color && `color:${color}`}
+  aria-hidden="true"
+>
+  {loops.map((d) => <path d={d} pathLength="1" />)}
+  {dots.map((dot) => <circle cx={dot.x} cy={dot.y} r="0.95" />)}
+</svg>

@@ -1,0 +1,67 @@
+---
+import GrowingTree from '@/components/GrowingTree.astro'
+import { localPath, t } from '@/i18n'
+import Base from '@/layouts/Base.astro'
+import { ERAS } from '@/shared/schemas'
+
+export const prerender = true
+
+const { locale } = Astro.locals
+const words = t(locale)
+// Two grandparents, then each couple with their children. No names: this page is public.
+const shape = [2, 4, 5, 4, 4, 4].map((count) => Array.from({ length: count }, () => null))
+---
+
+<Base share="home" publicHome>
+  <section class="wrap grid items-end gap-y-6 pt-10 pb-16 md:grid-cols-12 md:pt-16">
+    <h1 class="md:col-span-9">
+      <span class="name block text-name">Adepu</span>
+      <span class="telugu mt-[0.2em] block text-head text-walnut md:ml-[12%]" lang="te">ఆదెపు</span>
+    </h1>
+    <p class="hand text-title text-kumkum md:col-span-3 md:pb-4 md:-rotate-3">{words.home.since}</p>
+    <div class="measure md:col-span-5 md:col-start-7">
+      <p class="text-lead">{words.home.teaser}</p>
+      <p class="mt-4 text-muted">{words.home.familyOnly}</p>
+      <p class="mt-6 flex flex-wrap gap-3">
+        <a class="button" href={localPath(locale, '/about')}>{words.home.readStory}</a>
+        <a class="button quiet" href={localPath(locale, '/login')}>{words.nav.signIn}</a>
+      </p>
+    </div>
+  </section>
+
+  <section class="wrap" aria-label={words.nav.tree}>
+    <GrowingTree groups={shape} label={words.tree.outline} />
+  </section>
+
+  <section class="wrap mt-20">
+    <h2 class="label mb-4">{words.about.intro}</h2>
+    <ol>
+      {ERAS.map((era, i) => (
+        <li class="border-t border-edge">
+          <a class="chapter" href={`${localPath(locale, '/about')}#chapter-${era}`} style={`--indent:${[0, 14, 6, 22, 10][i]}%`}>
+            <span class="name text-head">{era === 'today' ? words.about.chapters.today : era}</span>
+            {era !== 'today' && <span class="text-lead text-muted">{words.about.chapters[era]}</span>}
+          </a>
+        </li>
+      ))}
+    </ol>
+  </section>
+</Base>
+
+<style>
+  .chapter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 1.5rem;
+    padding-block: 0.75rem;
+  }
+  .chapter:hover .name {
+    color: var(--color-kumkum);
+  }
+  @media (min-width: 48rem) {
+    .chapter {
+      padding-left: var(--indent);
+    }
+  }
+</style>

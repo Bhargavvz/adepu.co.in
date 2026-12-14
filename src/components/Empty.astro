@@ -1,0 +1,17 @@
+---
+import Kolam from './Kolam.astro'
+
+interface Props {
+  text: string
+  seed?: string
+}
+const { text, seed = 'empty' } = Astro.props
+---
+
+<div class="flex items-center gap-6 border-y border-edge py-8">
+  <Kolam seed={seed} radius={2} class="w-20 shrink-0 text-muted" />
+  <div class="measure">
+    <p>{text}</p>
+    <slot />
+  </div>
+</div>

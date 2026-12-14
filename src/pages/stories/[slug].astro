@@ -1,0 +1,97 @@
+---
+import { getLiveEntry } from 'astro:content'
+import Photo from '@/components/Photo.astro'
+import { localPath, t } from '@/i18n'
+import Base from '@/layouts/Base.astro'
+import { richTextToHtml } from '@/lib/rich-text'
+
+const { locale, viewer } = Astro.locals
+const words = t(locale)
+const { entry, error } = await getLiveEntry('stories', { viewer, slug: Astro.params.slug ?? '' })
+const story = entry?.data
+// A database that does not answer is an error, not a missing story.
+if (error && error.name !== 'LiveEntryNotFoundError') throw error
+if (!story) return Astro.rewrite('/404')
+const open = story.visibility === 'public' && story.status === 'published'
+---
+
+<Base title={story.title} description={story.excerpt || undefined} {...(open && { share: 'stories' as const })}>
+  <article class="wrap pt-8 md:pt-14">
+    <p><a class="link inline-flex min-h-11 items-center" href={localPath(locale, '/stories')}>{words.stories.title}</a></p>
+    <header class="grid gap-6 md:grid-cols-12 md:items-end">
+      <h1 class="text-name leading-[0.92] md:col-span-9" style="font-size: clamp(2.75rem, 1rem + 7.4vw, 7.5rem)">{story.title}</h1>
+      <p class="name text-title text-walnut md:col-span-3">{story.era === 'today' ? words.about.chapters.today : story.era}</p>
+    </header>
+    {story.cover && (
+      <div class="mt-10 md:ml-[16%]"><Photo photo={story.cover} alt={story.title} sizes="(min-width: 48rem) 76vw, 92vw" print eager /></div>
+    )}
+    <div class="mt-12 grid gap-8 lg:grid-cols-[1fr_minmax(0,38rem)_1fr]">
+      <aside class="lg:pr-6">
+        {story.marginNote && <p class="hand text-title text-kumkum lg:-rotate-3">{story.marginNote}</p>}
+      </aside>
+      <div class="prose">
+        {story.excerpt && <p class="text-lead text-muted">{story.excerpt}</p>}
+        {story.body ? <div class="body" set:html={richTextToHtml(story.body)} /> : <p><span class="placeholder">{words.common.addStory}</span></p>}
+      </div>
+    </div>
+  </article>
+</Base>
+
+<style>
+  .body :global(p),
+  .body :global(ul),
+  .body :global(ol) {
+    margin-top: 1.25em;
+  }
+  .body :global(> p:first-child::first-letter) {
+    float: left;
+    margin: 0.06em 0.1em 0 0;
+    font-family: var(--font-display);
+    font-size: 4.6em;
+    line-height: 0.78;
+    color: var(--color-kumkum);
+  }
+  /* Telugu letters stack above and below the line, so a drop cap would cut them. */
+  .body:lang(te) :global(> p:first-child::first-letter) {
+    float: none;
+    font-size: inherit;
+  }
+  .body :global(h2),
+  .body :global(h3) {
+    margin-top: 1.8em;
+    font-size: var(--text-title);
+  }
+  .body :global(ul) {
+    list-style: disc;
+    padding-left: 1.25em;
+  }
+  .body :global(ol) {
+    list-style: decimal;
+    padding-left: 1.25em;
+  }
+  .body :global(blockquote) {
+    margin: 1.8em 0;
+    padding-left: 1.25rem;
+    border-left: 4px solid var(--color-accent);
+    font-family: var(--font-display);
+    font-size: var(--text-title);
+    line-height: 1.15;
+  }
+  .body :global(figure) {
+    margin: 2.2em 0;
+  }
+  .body :global(figure img) {
+    width: 100%;
+    height: auto;
+  }
+  .body :global(hr) {
+    width: 30%;
+    margin: 2.5em 0;
+    border-top: 2px solid var(--color-edge);
+  }
+  @media (min-width: 64rem) {
+    .body :global(blockquote) {
+      margin-inline: -4rem;
+    }
+  }
+</style>

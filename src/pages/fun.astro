@@ -1,0 +1,124 @@
+---
+import Poll from '@/components/Poll.astro'
+import { t } from '@/i18n'
+import Base from '@/layouts/Base.astro'
+import { byOrder, list } from '@/server/repo'
+import { votedPolls } from '@/server/votes'
+import { tilt } from '@/shared/random'
+
+const { locale, viewer } = Astro.locals
+const words = t(locale)
+const [questions, polls, wishes, members, voted] = await Promise.all([
+  list(viewer, 'quizQuestions'),
+  list(viewer, 'polls'),
+  list(viewer, 'wishes'),
+  list(viewer, 'members'),
+  votedPolls(viewer),
+])
+questions.sort(byOrder)
+members.sort(byOrder)
+const open = polls.filter((p) => p.state === 'open').sort(byOrder)
+const wall = wishes
+  .filter((w) => w.status === 'approved')
+  .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+const nameOf = (id: string | null) => members.find((m) => m.id === id)?.displayName
+---
+
+<Base title={words.fun.title}>
+  <div class="wrap pt-8 md:pt-14">
+    <h1 class="name text-name">{words.fun.title}</h1>
+
+    <section class="mt-12">
+      <h2 class="text-head">{words.fun.quiz}</h2>
+      <form data-quiz data-score={words.fun.score('{right}', questions.length)}>
+        <ol class="mt-6">
+          {questions.map((q, i) => (
+            <li class="border-t border-edge py-6">
+              <fieldset data-answer={q.answer}>
+                <legend class="mb-4 font-display text-2xl">{i + 1}. {q.question}</legend>
+                <div class="flex flex-wrap gap-2">
+                  {q.options.map((option, n) => (
+                    <label class="chip"><input type="radio" name={q.id} value={n} required class="accent-current" />{option}</label>
+                  ))}
+                </div>
+                <p class="mt-3 font-medium" data-result></p>
+              </fieldset>
+            </li>
+          ))}
+        </ol>
+        <div class="flex flex-wrap items-center gap-6">
+          <button class="button">{words.fun.check}</button>
+          <p class="hand text-title text-kumkum" role="status" data-total></p>
+        </div>
+      </form>
+    </section>
+
+    <section class="mt-24">
+      <h2 class="mb-8 text-head">{words.fun.polls}</h2>
+      {open.length === 0 && <p>{words.fun.noPolls}</p>}
+      <div class="grid gap-12 md:grid-cols-2">{open.map((poll) => <Poll poll={poll} voted={voted.has(poll.id)} />)}</div>
+    </section>
+
+    <section class="mt-24">
+      <h2 class="mb-8 text-head">{words.fun.wishes}</h2>
+      {wall.length === 0 && <p>{words.fun.noWishes}</p>}
+      <ul class="notes">
+        {wall.map((wish) => (
+          <li style={`rotate:${tilt(wish.id, 1.6)}deg`}>
+            <p class="hand text-xl">{wish.message}</p>
+            <p class="label mt-3">{wish.authorName}{nameOf(wish.forMemberId) && ` → ${nameOf(wish.forMemberId)}`}</p>
+          </li>
+        ))}
+      </ul>
+      <form class="mt-12 grid max-w-xl gap-5" data-form="wish" data-done={words.common.waiting} data-failed={words.common.failed}>
+        <div class="field">
+          <label for="wish-message">{words.fun.writeWish}</label>
+          <textarea class="input" id="wish-message" name="message" rows="4" maxlength="500" required></textarea>
+        </div>
+        <div class="field">
+          <label for="wish-for">{words.fun.wishFor}</label>
+          <select class="input" id="wish-for" name="forMemberId">
+            <option value="">{words.fun.wholeFamily}</option>
+            {members.map((m) => <option value={m.id}>{m.displayName}</option>)}
+          </select>
+        </div>
+        <button class="button w-fit">{words.common.send}</button>
+      </form>
+    </section>
+  </div>
+</Base>
+
+<script>
+  import '@/scripts/forms'
+
+  const quiz = document.querySelector<HTMLFormElement>('[data-quiz]')
+  quiz?.addEventListener('submit', (event) => {
+    event.preventDefault()
+    let right = 0
+    for (const question of quiz.querySelectorAll<HTMLFieldSetElement>('fieldset')) {
+      const answer = question.dataset.answer as string
+      const chosen = question.querySelector<HTMLInputElement>('input:checked')
+      const correct = question.querySelector<HTMLInputElement>(`input[value="${answer}"]`)?.parentElement?.textContent ?? ''
+      const good = chosen?.value === answer
+      if (good) right++
+      const result = question.querySelector('[data-result]') as HTMLElement
+      result.textContent = `${good ? '✓' : '✗'} ${correct.trim()}`
+      result.classList.toggle('error', !good)
+    }
+    const total = quiz.querySelector('[data-total]') as HTMLElement
+    total.textContent = (quiz.dataset.score ?? '').replace('{right}', String(right))
+  })
+</script>
+
+<style>
+  .notes {
+    display: grid;
+    gap: 1.75rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  }
+  .notes li {
+    padding: 1.5rem;
+    background: var(--color-sheet);
+    border: 1px solid var(--color-edge);
+  }
+</style>

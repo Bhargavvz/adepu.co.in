@@ -1,0 +1,43 @@
+---
+import { blurBackground } from '@/lib/blur'
+import { imageUrl, srcSet } from '@/shared/images'
+import { tilt } from '@/shared/random'
+import type { Photo } from '@/shared/schemas'
+
+interface Props {
+  photo: Photo
+  alt: string
+  sizes: string
+  /** Adds the white print border and a small tilt that stays the same for this photo. */
+  print?: boolean
+  /** Pairs this photo with the same one on the next page. Must be unique on the page. */
+  morph?: string | undefined
+  eager?: boolean
+  ratio?: string | undefined
+  class?: string
+}
+const { photo, alt, sizes, print = false, morph, eager = false, ratio, class: className } = Astro.props
+const blur = blurBackground(photo.blurhash)
+const style = [print && `--tilt:${tilt(photo.path)}deg`, morph && `view-transition-name:${morph}`].filter(
+  Boolean,
+)
+---
+
+<span class:list={['block', { print }, className]} style={style.join(';') || undefined}>
+  <picture
+    class="picture"
+    style={`aspect-ratio:${ratio ?? `${photo.w}/${photo.h}`}${blur ? `;--blur:${blur}` : ''}`}
+  >
+    <source type="image/avif" srcset={srcSet(photo.path, photo.w, 'avif')} sizes={sizes} />
+    <source type="image/webp" srcset={srcSet(photo.path, photo.w, 'webp')} sizes={sizes} />
+    <img
+      src={imageUrl(photo.path, photo.w)}
+      alt={alt}
+      width={photo.w}
+      height={photo.h}
+      loading={eager ? 'eager' : 'lazy'}
+      fetchpriority={eager ? 'high' : undefined}
+      decoding="async"
+    />
+  </picture>
+</span>

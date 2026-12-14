@@ -1,0 +1,50 @@
+---
+import { t } from '@/i18n'
+import type { Member } from '@/shared/schemas'
+import Kolam from './Kolam.astro'
+import Photo from './Photo.astro'
+
+// A member's photo, or their kolam when the family has not added one yet.
+interface Props {
+  member: Pick<Member, 'id' | 'displayName' | 'photo' | 'kolamSeed'>
+  color?: string | undefined
+  sizes: string
+  ratio?: string
+  eager?: boolean
+  /** Only one portrait per person and page may take part in the photo-to-profile morph. */
+  morph?: boolean
+  placeholder?: boolean
+}
+const { member, color, sizes, ratio = '4/5', eager, morph = false, placeholder = false } = Astro.props
+const name = morph ? `photo-${member.id}` : undefined
+---
+
+{
+  member.photo ? (
+    <Photo photo={member.photo} alt={member.displayName} sizes={sizes} ratio={ratio} print morph={name} {...(eager && { eager })} />
+  ) : (
+    <span class="print" style={name && `view-transition-name:${name}`}>
+      <span class="picture empty" style={`aspect-ratio:${ratio}`}>
+        <Kolam seed={member.kolamSeed || member.id} color={color} />
+        {placeholder && <span class="placeholder">{t(Astro.locals.locale).common.addPhoto}</span>}
+      </span>
+    </span>
+  )
+}
+
+<style>
+  .empty {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 1rem;
+    padding: 12%;
+    background: var(--print-white);
+    /* A print is white in both colour modes, so what sits on it keeps its daytime colours. */
+    color-scheme: light;
+  }
+  .empty :global(svg) {
+    width: 78%;
+    max-height: 100%;
+  }
+</style>

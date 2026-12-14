@@ -1,0 +1,13 @@
+---
+import { t } from '@/i18n'
+
+interface Props {
+  days: number
+}
+const { days } = Astro.props
+const { common } = t(Astro.locals.locale)
+---
+
+<span class:list={['label inline-block rounded-sm border px-2 py-0.5', days <= 1 ? 'border-kumkum text-kumkum' : 'border-edge']}>
+  {days === 0 ? common.today : days === 1 ? common.tomorrow : common.inDays(days)}
+</span>

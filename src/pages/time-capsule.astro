@@ -1,0 +1,108 @@
+---
+import { t } from '@/i18n'
+import Base from '@/layouts/Base.astro'
+import { list } from '@/server/repo'
+import { daysBetween, today } from '@/shared/dates'
+import { tilt } from '@/shared/random'
+
+const { locale, viewer } = Astro.locals
+const words = t(locale)
+const capsules = (await list(viewer, 'timeCapsules')).sort((a, b) => a.unlockYear - b.unlockYear)
+const now = today()
+---
+
+<Base title={words.capsule.title}>
+  <div class="wrap pt-8 md:pt-14">
+    <h1 class="text-head">{words.capsule.title}</h1>
+    <p class="measure mt-4 text-lead">{words.capsule.intro}</p>
+    <ul class="mt-14 grid gap-x-14 gap-y-20 md:grid-cols-2">
+      {capsules.map((capsule, i) => (
+        <li class:list={{ 'md:mt-24': i % 2 === 1 }}>
+          <div class:list={['envelope', capsule.state]} style={`rotate:${tilt(capsule.id, 2.5)}deg`}>
+            <svg viewBox="0 0 400 260" aria-hidden="true">
+              <path class="back" d="M4 4h392v252H4z"></path>
+              <path class="fold" d="M4 256 168 122M396 256 232 122"></path>
+              <path class="flap" d="M4 4 188 146q12 9 24 0L396 4z"></path>
+            </svg>
+            {capsule.state === 'sealed' && (
+              <svg class="seal" viewBox="0 0 100 100" aria-hidden="true">
+                <path d="M50 4q12-4 20 6t18 12q10 8 7 20t1 20-11 17-17 13-18 4-19-1-16-13T5 63t1-20 5-20 18-13T50 4z"></path>
+                <text x="50" y="59" text-anchor="middle">{capsule.unlockYear}</text>
+              </svg>
+            )}
+            <span class="name year">{capsule.state === 'sealed' ? '' : capsule.unlockYear}</span>
+          </div>
+          <h2 class="mt-6 text-title">{capsule.title}</h2>
+          {capsule.state === 'open' ? (
+            <>
+              <p class="label mt-1">{words.capsule.open}</p>
+              <p class="hand mt-4 text-lead whitespace-pre-line">{capsule.body}</p>
+            </>
+          ) : (
+            <p class="mt-1 text-muted">
+              {capsule.state === 'sealed' ? words.capsule.opens(capsule.unlockYear) : words.capsule.empty}
+              {capsule.state === 'sealed' && (
+                <span class="label block">{words.capsule.daysLeft(Math.max(0, daysBetween(now, `${capsule.unlockYear}-01-01`)))}</span>
+              )}
+            </p>
+          )}
+        </li>
+      ))}
+    </ul>
+  </div>
+</Base>
+
+<style>
+  .envelope {
+    position: relative;
+    max-width: 30rem;
+  }
+  .envelope > svg:first-child {
+    display: block;
+    width: 100%;
+    stroke: var(--color-walnut);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+  }
+  .back {
+    fill: color-mix(in srgb, var(--color-turmeric) 22%, var(--color-sheet));
+  }
+  .fold {
+    fill: none;
+  }
+  .flap {
+    fill: color-mix(in srgb, var(--color-turmeric) 34%, var(--color-sheet));
+  }
+  .empty .back,
+  .empty .flap {
+    fill: transparent;
+    stroke-dasharray: 6 6;
+  }
+  .open .flap {
+    translate: 0 -50%;
+    scale: 1 -1;
+    transform-origin: 50% 4px;
+    transform-box: view-box;
+    fill: color-mix(in srgb, var(--color-turmeric) 14%, var(--color-sheet));
+  }
+  .seal {
+    position: absolute;
+    top: 56%;
+    left: 50%;
+    width: 24%;
+    translate: -50% -50%;
+    fill: #9e2a2b;
+  }
+  .seal text {
+    fill: #f6f0e4;
+    font-family: var(--font-mono);
+    font-size: 24px;
+  }
+  .year {
+    position: absolute;
+    inset: auto 0 7%;
+    text-align: center;
+    font-size: var(--text-title);
+    color: var(--color-walnut);
+  }
+</style>

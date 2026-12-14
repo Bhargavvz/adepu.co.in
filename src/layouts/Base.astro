@@ -1,0 +1,119 @@
+---
+import { Font } from 'astro:assets'
+import { PUBLIC_PLAUSIBLE_DOMAIN } from 'astro:env/client'
+import Footer from '@/components/Footer.astro'
+import Header from '@/components/Header.astro'
+import TabBar from '@/components/TabBar.astro'
+import { localPath, stripLocale, t } from '@/i18n'
+import { BOOT_SCRIPT } from '@/lib/boot'
+import { hasHandFont } from '@/lib/fonts'
+import { currentFestival } from '@/server/calendar'
+import '@/styles/global.css'
+
+interface Props {
+  title?: string
+  description?: string | undefined
+  /** Only for public pages: lets search engines in and adds a share image. */
+  share?: 'home' | 'about' | 'tree' | 'stories'
+  /** Leaves out the header, tab bar and footer. */
+  bare?: boolean
+  publicHome?: boolean
+}
+
+const { title, description, share, bare = false, publicHome = false } = Astro.props
+const { locale, viewer, settings } = Astro.locals
+const words = t(locale)
+const path = stripLocale(Astro.url.pathname).replace(/(.)\/$/, '$1')
+const full = title ? `${title} · ${words.site}` : words.site
+const about = description ?? words.home.teaserShort
+const address = (to: 'en' | 'te') => new URL(localPath(to, path), Astro.site).href
+const festival = viewer ? await currentFestival(viewer, settings) : null
+const telugu = locale === 'te'
+
+if (PUBLIC_PLAUSIBLE_DOMAIN) Astro.csp?.insertScriptResource('https://plausible.io')
+---
+
+<!doctype html>
+<html lang={locale} data-festival={festival} data-public-home={publicHome ? '' : undefined}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{full}</title>
+    <meta name="description" content={about} />
+    <script is:inline set:html={BOOT_SCRIPT} />
+    <Font cssVariable="--font-fraunces" preload={[{ subset: 'latin', style: 'normal' }]} />
+    <Font cssVariable="--font-general" preload={[{ weight: '400', style: 'normal' }]} />
+    <Font cssVariable="--font-fragment" />
+    <Font cssVariable="--font-tiro" preload={telugu ? [{ subset: 'telugu', style: 'normal' }] : false} />
+    <Font cssVariable="--font-noto-telugu" preload={telugu ? [{ subset: 'telugu', style: 'normal' }] : false} />
+    {hasHandFont && <Font cssVariable={'--font-family-hand' as never} />}
+    <link rel="icon" href={festival ? `/icons/favicon-${festival}.svg` : '/icons/favicon.svg'} type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#f6f0e4" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#14110d" media="(prefers-color-scheme: dark)" />
+    {
+      share ? (
+        <>
+          <link rel="canonical" href={address(locale)} />
+          <link rel="alternate" hreflang="en" href={address('en')} />
+          <link rel="alternate" hreflang="te" href={address('te')} />
+          <meta property="og:type" content="website" />
+          <meta property="og:site_name" content={words.site} />
+          <meta property="og:title" content={full} />
+          <meta property="og:description" content={about} />
+          <meta property="og:url" content={address(locale)} />
+          <meta property="og:image" content={new URL(`/og/${share}.png`, Astro.site).href} />
+          <meta property="og:image:width" content="1200" />
+          <meta property="og:image:height" content="630" />
+          <meta name="twitter:card" content="summary_large_image" />
+        </>
+      ) : (
+        <meta name="robots" content="noindex, nofollow" />
+      )
+    }
+    {
+      PUBLIC_PLAUSIBLE_DOMAIN && share && (
+        <script is:inline defer data-domain={PUBLIC_PLAUSIBLE_DOMAIN} src="https://plausible.io/js/script.js" />
+      )
+    }
+    <slot name="head" />
+  </head>
+  <body>
+    <a class="skip button" href="#content">{words.nav.skip}</a>
+    {!bare && <Header path={path} />}
+    {
+      settings?.banner && !bare && (
+        <p class="border-b border-edge bg-sheet">
+          <span class="wrap block py-2">{settings.banner}</span>
+        </p>
+      )
+    }
+    <main id="content" tabindex="-1" class="outline-none"><slot /></main>
+    {!bare && <Footer />}
+    {!bare && viewer && <TabBar path={path} />}
+    <p id="notice" role="status" aria-live="polite" class="notice" hidden></p>
+    <script>
+      import '@/scripts/ui'
+    </script>
+  </body>
+</html>
+
+<style>
+  .notice {
+    position: fixed;
+    inset-inline: 1rem;
+    bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    z-index: 60;
+    width: fit-content;
+    max-width: 32rem;
+    margin-inline: auto;
+    padding: 0.75rem 1.25rem;
+    background: var(--color-ink);
+    color: var(--color-paper);
+    border-radius: var(--radius-sm);
+  }
+  .notice[hidden] {
+    display: none;
+  }
+</style>

@@ -1,0 +1,56 @@
+---
+import Empty from '@/components/Empty.astro'
+import Photo from '@/components/Photo.astro'
+import { localPath, t } from '@/i18n'
+import Base from '@/layouts/Base.astro'
+import { list, loadFamily } from '@/server/repo'
+
+const { locale, viewer } = Astro.locals
+const words = t(locale)
+const here = localPath(locale, '/achievements')
+const [all, { members, byId, colorOf }] = await Promise.all([
+  list(viewer, 'achievements'),
+  loadFamily(viewer),
+])
+const chosen = Astro.url.searchParams.get('member')
+const shown = all.filter((a) => byId.has(a.memberId) && (!chosen || byId.get(a.memberId)?.slug === chosen))
+const years = [...new Set(shown.map((a) => a.year))].sort((a, b) => (b ?? -1) - (a ?? -1))
+const achievers = members.filter((m) => all.some((a) => a.memberId === m.id))
+---
+
+<Base title={words.achievements.title}>
+  <div class="wrap pt-8 md:pt-14">
+    <h1 class="text-head">{words.achievements.title}</h1>
+    {achievers.length > 1 && (
+      <nav class="mt-6 flex flex-wrap gap-2" aria-label={words.members.title}>
+        <a class="chip" href={here} aria-current={chosen ? undefined : 'true'}>{words.common.all}</a>
+        {achievers.map((m) => (
+          <a class="chip" href={`${here}?member=${m.slug}`} aria-current={chosen === m.slug ? 'true' : undefined}>{m.displayName}</a>
+        ))}
+      </nav>
+    )}
+    {shown.length === 0 && <div class="mt-10"><Empty text={words.achievements.none} seed="achievements" /></div>}
+    <div class="mt-10">
+      {years.map((year) => (
+        <section class="grid gap-6 border-t border-edge py-8 md:grid-cols-[16rem_1fr]">
+          <h2 class:list={[year ? 'name text-head text-walnut' : 'label pt-2 font-normal']}>{year ?? words.achievements.noYear}</h2>
+          <ul class="grid gap-8">
+            {shown.filter((a) => a.year === year).map((a) => {
+              const member = byId.get(a.memberId)
+              return (
+                <li class="grid gap-4 border-l-4 pl-5 sm:grid-cols-[1fr_auto]" style={`border-color:${colorOf.get(member?.branchId ?? '') ?? 'var(--color-walnut)'}`}>
+                  <div>
+                    <h3 class="text-title">{a.title}</h3>
+                    {member && <a class="link" href={localPath(locale, `/members/${member.slug}`)}>{member.fullName}</a>}
+                    {a.description && <p class="measure mt-2">{a.description}</p>}
+                  </div>
+                  {a.proof && <Photo photo={a.proof} alt={a.title} sizes="12rem" print class="w-48" />}
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      ))}
+    </div>
+  </div>
+</Base>

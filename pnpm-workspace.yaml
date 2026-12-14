@@ -1,0 +1,12 @@
+packages:
+  - functions
+
+# Install scripts are refused unless listed as true. Nothing here needs its script to work.
+allowBuilds:
+  "@firebase/util": false
+  esbuild: false
+  protobufjs: false
+  re2: false
+
+minimumReleaseAgeExclude:
+  - "@hookform/resolvers@7.0.16"

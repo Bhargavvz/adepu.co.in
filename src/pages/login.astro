@@ -1,0 +1,63 @@
+---
+import Icon from '@/components/Icon.astro'
+import Kolam from '@/components/Kolam.astro'
+import { localPath, t } from '@/i18n'
+import Base from '@/layouts/Base.astro'
+import { allowFirebase } from '@/lib/csp'
+
+export const prerender = true
+allowFirebase(Astro)
+
+const { locale } = Astro.locals
+const words = t(locale)
+const { login } = words
+---
+
+<Base title={login.title} bare>
+  <div class="grid min-h-dvh md:grid-cols-[5fr_4fr]">
+    <div class="order-last flex items-end overflow-hidden bg-walnut p-8 text-paper md:order-first">
+      <Kolam seed="adepu-1975" radius={6} draw class="w-full max-w-3xl" />
+    </div>
+    <div class="flex flex-col justify-center gap-8 px-(--gutter) py-12">
+      <a class="flex min-h-11 items-center gap-2.5" href={localPath(locale, '/')} aria-label={words.site}>
+        <span class="text-walnut"><Icon name="tree" size={34} /></span>
+        <span class="name text-3xl">Adepu</span>
+        <span class="telugu text-2xl text-muted" lang="te">ఆదెపు</span>
+      </a>
+
+      <section
+        data-login
+        data-home={localPath(locale, '/home')}
+        data-working={login.working}
+        data-sent={login.sent}
+        data-failed={login.failed}
+        data-confirm-email={login.confirmEmail}
+        data-reauth={login.reauth}
+        class="grid max-w-md gap-5"
+      >
+        <h1 class="text-head">{login.title}</h1>
+        <p>{login.intro}</p>
+        <button type="button" class="button" data-google>{login.google}</button>
+        <p class="label flex items-center gap-3"><span class="h-px flex-1 bg-edge"></span>{login.or}<span class="h-px flex-1 bg-edge"></span></p>
+        <form class="grid gap-3">
+          <div class="field">
+            <label for="email">{login.email}</label>
+            <input class="input" id="email" name="email" type="email" autocomplete="email" required />
+          </div>
+          <button class="button quiet">{login.link}</button>
+        </form>
+        <p data-status role="status" aria-live="polite" class="min-h-14 font-medium"></p>
+      </section>
+
+      <section data-not-invited hidden tabindex="-1" class="grid max-w-md gap-5 outline-none">
+        <h1 class="text-title">{login.notInvitedTitle}</h1>
+        <p>{login.notInvited}</p>
+        <p><a class="button quiet" href={localPath(locale, '/login')}>{words.common.back}</a></p>
+      </section>
+    </div>
+  </div>
+</Base>
+
+<script>
+  import '@/scripts/login'
+</script>

@@ -1,0 +1,173 @@
+rules_version = '2';
+
+// The website reads and writes through its server, which makes the same checks (src/shared/permissions.ts).
+// These rules protect the data from anyone talking to Firestore directly.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function role() { return request.auth == null ? '' : request.auth.token.get('role', ''); }
+    function isOwner() { return role() == 'owner'; }
+    function isAdmin() { return role() in ['admin', 'owner']; }
+    function isEditor() { return role() in ['editor', 'admin', 'owner']; }
+    function isMember() { return role() in ['member', 'editor', 'admin', 'owner']; }
+    function uid() { return request.auth.uid; }
+
+    function live() { return resource.data.deletedAt == null; }
+    function level() { return resource.data.get('visibility', 'family'); }
+    function readable() {
+      return live() && (level() == 'public' || (level() == 'family' && isMember()) || isAdmin());
+    }
+    function signed() { return request.resource.data.updatedBy == uid(); }
+    // New documents cannot arrive already deleted, which would hide them from review.
+    function fresh() { return signed() && request.resource.data.deletedAt == null; }
+    function onlyChanges(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+
+    match /members/{id} {
+      function isSelf() { return isMember() && request.auth.token.get('memberId', null) == id; }
+      allow read: if live() && (
+        (level() == 'public' && resource.data.generation < 3)
+        || (isMember() && level() != 'private')
+        || isAdmin()
+        || isSelf()
+      );
+      allow create, update: if isAdmin() && signed()
+        && !(request.resource.data.generation == 3 && request.resource.data.visibility == 'public');
+      allow update: if isSelf() && live() && signed()
+        && onlyChanges(['teluguName', 'bio', 'birthDate', 'education', 'profession', 'city', 'visibility', 'updatedAt', 'updatedBy'])
+        && request.resource.data.visibility in ['family', 'private'];
+    }
+    match /relationships/{id} {
+      allow read: if isMember() && live();
+      allow create, update: if isAdmin() && signed();
+    }
+    match /branches/{id} {
+      allow read: if isMember() && live();
+      allow create, update: if isAdmin() && signed();
+    }
+    match /invites/{email} {
+      // Only an owner can make, change or remove an admin. Nobody can invite an owner.
+      function mayGrant(value) {
+        return value in ['member', 'editor'] || (isOwner() && value == 'admin');
+      }
+      allow read: if isAdmin() && live();
+      allow create: if isAdmin() && fresh() && mayGrant(request.resource.data.role);
+      allow update: if isAdmin() && signed()
+        && mayGrant(resource.data.role) && mayGrant(request.resource.data.role);
+    }
+
+    match /events/{id} {
+      allow read: if readable();
+      allow create, update: if isEditor() && signed();
+    }
+    match /festivalDates/{id} {
+      allow read: if isMember() && live();
+      allow create, update: if isEditor() && signed();
+    }
+    match /albums/{id} {
+      allow read: if readable();
+      allow create, update: if isEditor() && signed();
+    }
+    match /achievements/{id} {
+      allow read: if readable();
+      allow create, update: if isEditor() && signed();
+    }
+    match /recipes/{id} {
+      allow read: if readable();
+      allow create, update: if isEditor() && signed();
+    }
+    match /quizQuestions/{id} {
+      allow read: if isMember() && live();
+      allow create, update: if isEditor() && signed();
+    }
+    match /polls/{id} {
+      allow read: if isMember() && live();
+      allow create, update: if isEditor() && signed();
+    }
+    match /mediaTags/{id} {
+      allow read: if isMember() && live();
+      allow create, update: if isEditor() && signed()
+        && id == request.resource.data.mediaId + '_' + request.resource.data.memberId;
+    }
+    match /archiveItems/{id} {
+      allow read: if readable();
+      allow create: if isEditor() && fresh();
+      // Editors cannot see admin-only items, so they cannot change them either.
+      allow update: if signed() && (isAdmin() || (isEditor() && level() != 'admin'));
+    }
+
+    match /media/{id} {
+      allow read: if live() && (
+        (isEditor() && level() != 'private')
+        || isAdmin()
+        || (isMember() && resource.data.uploadedBy == uid())
+        || (resource.data.status == 'approved' && readable())
+      );
+      allow create: if isMember() && fresh() && request.resource.data.uploadedBy == uid()
+        && (isEditor() || (request.resource.data.status == 'pending' && request.resource.data.visibility == 'family'));
+      allow update: if isEditor() && signed();
+    }
+    match /stories/{id} {
+      // Scheduled stories reach readers through the server once their time comes.
+      allow read: if live() && (
+        (isEditor() && level() != 'private')
+        || isAdmin()
+        || (isMember() && resource.data.authorId == uid())
+        || (resource.data.status == 'published' && readable())
+      );
+      allow create: if isMember() && fresh() && request.resource.data.authorId == uid()
+        && (isEditor() || (request.resource.data.status == 'pending' && request.resource.data.visibility == 'family'));
+      allow update: if isEditor() && signed();
+
+      match /versions/{version} {
+        allow read: if isEditor();
+      }
+    }
+    match /wishes/{id} {
+      allow read: if isMember() && live()
+        && (resource.data.status == 'approved' || resource.data.authorId == uid() || isEditor());
+      allow create: if isMember() && fresh() && request.resource.data.authorId == uid()
+        && request.resource.data.status == 'pending';
+      allow update: if isEditor() && signed();
+    }
+
+    // The id ties a vote to a person, and there is no update or delete, so everyone has one vote.
+    match /pollVotes/{id} {
+      allow read: if isMember() && resource.data.uid == uid();
+      allow create: if isMember() && request.resource.data.uid == uid()
+        && id == request.resource.data.pollId + '_' + uid()
+        && get(/databases/$(database)/documents/polls/$(request.resource.data.pollId)).data.state == 'open';
+    }
+    match /rsvps/{id} {
+      allow read: if isMember();
+      allow create, update: if isMember() && request.resource.data.uid == uid()
+        && id == request.resource.data.eventId + '_' + uid();
+    }
+
+    // Sealing happens on the server, which moves the text out of reach into capsuleSecrets.
+    match /timeCapsules/{id} {
+      allow read: if readable();
+      allow create: if isEditor() && fresh() && request.resource.data.state == 'empty';
+      allow update: if isEditor() && signed()
+        && resource.data.state == 'empty' && request.resource.data.state == 'empty';
+    }
+
+    match /settings/{id} {
+      allow read: if isAdmin() || (isMember() && id == 'site');
+      allow create, update: if isAdmin() && signed();
+    }
+    match /removalRequests/{id} {
+      allow read: if isAdmin();
+      allow create: if isMember() && fresh() && request.resource.data.from == uid();
+      allow update: if isAdmin() && signed();
+    }
+    match /auditLog/{id} {
+      allow read: if isAdmin();
+    }
+    match /trash/{id} {
+      allow read: if isAdmin();
+    }
+
+    // capsuleSecrets, sessions, mailQueue and backupJobs have no rule on purpose: only the server reaches them.
+  }
+}

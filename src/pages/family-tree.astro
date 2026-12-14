@@ -1,0 +1,90 @@
+---
+import { localPath, t } from '@/i18n'
+import FamilyTree from '@/islands/FamilyTree'
+import Base from '@/layouts/Base.astro'
+import { loadFamily } from '@/server/repo'
+
+const { locale, viewer } = Astro.locals
+const words = t(locale)
+const { members, relationships, branches, family, byId } = await loadFamily(viewer)
+const people = members.map(
+  ({ id, slug, displayName, fullName, gender, generation, branchId, birthDate, order, photo }) => ({
+    id,
+    slug,
+    displayName,
+    fullName,
+    gender,
+    generation,
+    branchId,
+    birthDate,
+    order,
+    photo,
+  }),
+)
+const links = relationships.map(({ from, to, type }) => ({ from, to, type }))
+const href = (id: string) => localPath(locale, `/members/${byId.get(id)?.slug}`)
+
+// The same tree as nested lists, for screen readers, for printing and for anyone who prefers reading.
+const roots = members.filter((m) => m.generation === 1 && family.parents(m.id).length === 0)
+const first = roots[0]
+interface Nested {
+  id: string
+  spouses: string[]
+  children: Nested[]
+}
+const nest = (id: string): Nested => ({
+  id,
+  spouses: family.spouses(id),
+  children: family.children(id).map(nest),
+})
+const outline = first ? nest(first.id) : null
+const couple = (node: { id: string; spouses: string[] }) => [node.id, ...node.spouses]
+---
+
+<Base title={words.tree.title}>
+  <div class="wrap pt-6">
+    <h1 class="text-title">{words.tree.title}</h1>
+  </div>
+  <FamilyTree
+    client:load
+    people={people}
+    links={links}
+    branches={branches.map(({ id, name, color }) => ({ id, name, color }))}
+    locale={locale}
+    me={viewer?.memberId ?? null}
+  />
+  <details class="wrap mt-8">
+    <summary class="link inline-flex min-h-11 items-center">{words.tree.listView}</summary>
+    {outline && (
+      <ul class="outline-list mt-4">
+        <li>
+          {couple(outline).map((id) => <a class="link mr-4 font-display text-2xl" href={href(id)}>{byId.get(id)?.fullName}</a>)}
+          <ul>
+            {outline.children.map((child) => (
+              <li>
+                {couple(child).map((id) => <a class="link mr-4" href={href(id)}>{byId.get(id)?.fullName}</a>)}
+                <ul>
+                  {child.children.map((grandchild) => (
+                    <li>{couple(grandchild).map((id) => <a class="link mr-4" href={href(id)}>{byId.get(id)?.fullName}</a>)}</li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        </li>
+      </ul>
+    )}
+  </details>
+</Base>
+
+<style>
+  .outline-list ul {
+    margin: 0.5rem 0 0.75rem 0.75rem;
+    padding-left: 1.25rem;
+    border-left: 2px solid var(--color-edge);
+  }
+  .outline-list a {
+    display: inline-block;
+    padding-block: 0.4rem;
+  }
+</style>

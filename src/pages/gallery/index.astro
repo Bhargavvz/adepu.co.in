@@ -1,0 +1,89 @@
+---
+import Empty from '@/components/Empty.astro'
+import Kolam from '@/components/Kolam.astro'
+import Photo from '@/components/Photo.astro'
+import Upload from '@/components/Upload.astro'
+import { localPath, t } from '@/i18n'
+import Base from '@/layouts/Base.astro'
+import { loadPhotos } from '@/server/photos'
+import { byOrder, list } from '@/server/repo'
+
+const { locale, viewer } = Astro.locals
+const words = t(locale)
+const [albums, photos] = await Promise.all([list(viewer, 'albums'), loadPhotos(viewer)])
+albums.sort(byOrder)
+---
+
+<Base title={words.gallery.title}>
+  <div class="wrap pt-8 md:pt-14">
+    <h1 class="text-head">{words.gallery.title}</h1>
+    {albums.length === 0 && <div class="mt-8"><Empty text={words.gallery.empty} /></div>}
+    <ul class="mt-10 grid grid-cols-2 gap-x-6 gap-y-14 md:grid-cols-3 md:gap-x-14">
+      {albums.map((album, i) => {
+        const inside = photos.filter((p) => p.albumId === album.id)
+        const cover = album.cover ?? inside.find((p) => p.type === 'image')?.photo
+        return (
+          <li class:list={{ 'md:mt-16': i % 3 === 1 }}>
+            <a class="stack" href={localPath(locale, `/gallery/${album.slug}`)}>
+              <span class="pile">
+                {cover ? (
+                  <Photo photo={cover} alt="" sizes="(min-width: 48rem) 28vw, 45vw" ratio="4/3" print />
+                ) : (
+                  <span class="print"><span class="picture blank"><Kolam seed={album.id} color="var(--color-branch-1)" /></span></span>
+                )}
+              </span>
+              <span class="mt-5 block font-display text-title leading-tight">{album.title}</span>
+              <span class="label">{words.common.photos(inside.length)}</span>
+            </a>
+          </li>
+        )
+      })}
+    </ul>
+    <section class="mt-24">
+      <h2 class="mb-6 text-title">{words.gallery.upload}</h2>
+      <Upload albums={albums} />
+    </section>
+  </div>
+</Base>
+
+<style>
+  /* Two more prints peek out from under the cover. */
+  .stack {
+    display: block;
+  }
+  .pile {
+    position: relative;
+    display: block;
+    isolation: isolate;
+  }
+  .pile::before,
+  .pile::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--print-white);
+    border: 1px solid light-dark(#e4dac6, #574a3a);
+    rotate: 3.4deg;
+    transition: rotate var(--steady) var(--ease-family);
+  }
+  .pile::after {
+    rotate: -2.6deg;
+  }
+  .stack:hover .pile::before {
+    rotate: 7deg;
+  }
+  .stack:hover .pile::after {
+    rotate: -6deg;
+  }
+  .blank {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 4 / 3;
+    background: var(--print-white);
+    color-scheme: light;
+  }
+  .blank :global(svg) {
+    height: 80%;
+  }
+</style>

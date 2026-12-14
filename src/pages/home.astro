@@ -1,0 +1,243 @@
+---
+import Birthdays from '@/components/Birthdays.astro'
+import Empty from '@/components/Empty.astro'
+import GrowingTree from '@/components/GrowingTree.astro'
+import Kolam from '@/components/Kolam.astro'
+import Photo from '@/components/Photo.astro'
+import PhotoGrid from '@/components/PhotoGrid.astro'
+import Poll from '@/components/Poll.astro'
+import Portrait from '@/components/Portrait.astro'
+import { localPath, t } from '@/i18n'
+import Base from '@/layouts/Base.astro'
+import { loadPhotos } from '@/server/photos'
+import { list, loadFamily } from '@/server/repo'
+import { votedPolls } from '@/server/votes'
+import { today } from '@/shared/dates'
+
+const { locale, viewer, settings } = Astro.locals
+const words = t(locale)
+const to = (path: string) => localPath(locale, path)
+
+const [{ members, branches }, albums, photos, stories, polls, voted] = await Promise.all([
+  loadFamily(viewer),
+  list(viewer, 'albums'),
+  loadPhotos(viewer),
+  list(viewer, 'stories'),
+  list(viewer, 'polls'),
+  votedPolls(viewer),
+])
+
+const leaf = (m: (typeof members)[number]) => ({ name: m.displayName, href: to(`/members/${m.slug}`) })
+const grandparents = members.filter((m) => m.generation === 1)
+const groups = [
+  grandparents.map(leaf),
+  ...branches.map((branch) => members.filter((m) => m.branchId === branch.id).map(leaf)),
+]
+
+const newestPhoto = photos.find((p) => p.type === 'image' && p.albumId)
+const newestAlbum = albums.find((album) => album.id === newestPhoto?.albumId)
+const story =
+  stories.find((s) => s.id === settings?.featuredStoryId) ??
+  stories.find((s) => s.excerpt || s.body) ??
+  stories[0]
+const open = polls.filter((p) => p.state === 'open')
+const poll = open.find((p) => !voted.has(p.id)) ?? open[0]
+const now = today()
+const onThisDay = photos.filter((p) => p.takenAt && p.takenAt.slice(5) === now.slice(5) && p.takenAt < now)
+---
+
+<Base title={words.nav.home}>
+  <section>
+    {settings?.hero ? (
+      <div class="cover"><Photo photo={settings.hero} alt={words.site} sizes="100vw" eager class="h-full" /></div>
+    ) : (
+      <div class="cover bare">
+        <Kolam seed="adepu-1975" radius={6} draw />
+        <span class="placeholder">{words.common.addPhoto}</span>
+      </div>
+    )}
+    <div class="wrap relative mt-[0.06em] text-name">
+      <h1 class="flex flex-wrap items-baseline gap-x-[0.25em]">
+        <span class="name" data-settle>Adepu</span>
+        <span class="telugu text-head text-walnut" lang="te">ఆదెపు</span>
+      </h1>
+      <p class="hand text-title text-kumkum md:ml-[38%] md:-rotate-2">{words.home.since}</p>
+    </div>
+  </section>
+
+  <section class="wrap mt-16 md:mt-28">
+    <h2 class="text-head">{words.home.tree}</h2>
+    <p class="mt-2 text-muted">{words.home.treeHint}</p>
+    <div class="mt-6"><GrowingTree groups={groups} label={words.home.tree} /></div>
+  </section>
+
+  <section class="wrap mt-20 md:mt-32">
+    <h2 class="text-head">{words.home.month}</h2>
+    <div class="bento mt-8">
+      <div class="birthdays">
+        <h3 class="label mb-5">{words.home.birthdays}</h3>
+        <Birthdays server:defer locale={locale}><p slot="fallback" class="min-h-40 text-muted">…</p></Birthdays>
+      </div>
+      <div class="album">
+        <h3 class="label mb-5">{words.home.newestAlbum}</h3>
+        {newestAlbum && newestPhoto ? (
+          <a href={to(`/gallery/${newestAlbum.slug}`)} class="block max-w-md">
+            <Photo photo={newestPhoto.photo} alt={newestPhoto.alt} sizes="(min-width: 64rem) 28rem, 90vw" ratio="4/3" print />
+            <span class="link mt-3 inline-block font-display text-2xl">{newestAlbum.title}</span>
+          </a>
+        ) : (
+          <p>{words.gallery.emptyAlbum} <a class="link" href={to('/gallery')}>{words.gallery.upload}</a></p>
+        )}
+      </div>
+      <div class="story">
+        <h3 class="label mb-5">{words.home.featured}</h3>
+        {story ? (
+          <a href={to(`/stories/${story.slug}`)}>
+            <span class="label">{story.era}</span>
+            <span class="link block font-display text-title leading-tight">{story.title}</span>
+            {story.excerpt && <span class="mt-2 block text-muted">{story.excerpt}</span>}
+          </a>
+        ) : <p>{words.stories.none}</p>}
+      </div>
+      <div class="poll">
+        <h3 class="label mb-5">{words.home.poll}</h3>
+        {poll ? <Poll poll={poll} voted={voted.has(poll.id)} /> : <p>{words.fun.noPolls}</p>}
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap mt-24 grid items-center gap-10 md:mt-36 md:grid-cols-12">
+    <div class="md:col-span-6">
+      {settings?.grandparentsPhoto ? (
+        <Photo
+          photo={settings.grandparentsPhoto}
+          alt={grandparents.map((m) => m.displayName).join(', ')}
+          sizes="(min-width: 48rem) 45vw, 92vw"
+          print
+        />
+      ) : (
+        <div class="grid grid-cols-2 gap-4">
+          {grandparents.map((m) => (
+            <Portrait member={m} color="var(--color-branch-1)" sizes="(min-width: 48rem) 22vw, 45vw" placeholder />
+          ))}
+        </div>
+      )}
+    </div>
+    <div class="md:col-span-6">
+      <h2 class="label mb-4">{words.home.grandparents}</h2>
+      {grandparents.map((m, i) => (
+        <a class:list={['name block text-head hover:text-kumkum', { 'md:ml-[18%]': i % 2 }]} href={to(`/members/${m.slug}`)}>
+          {m.displayName}
+        </a>
+      ))}
+      <p class="hand mt-6 text-title">1975</p>
+    </div>
+  </section>
+
+  <section class="mt-24 md:mt-36">
+    <h2 class="wrap mb-6 text-head">{words.home.branches}</h2>
+    {branches.map((branch, i) => (
+      <a
+        class="branch"
+        href={to(`/branches/${branch.slug}`)}
+        style={`--branch:var(--color-branch-${i + 1});--shift:${[0, 10, 4, 16, 7][i % 5]}%`}
+        data-chapter-card
+      >
+        <span class="wrap flex items-center gap-5 md:gap-10">
+          <span class="label w-6">{i + 1}</span>
+          <span data-kolam class="block w-20 shrink-0 md:w-32"><Kolam seed={branch.founderId} /></span>
+          <span class="min-w-0">
+            <span class="name block text-head text-ink">{branch.name}</span>
+            <span class="label">{words.common.people(members.filter((m) => m.branchId === branch.id).length)}</span>
+          </span>
+        </span>
+      </a>
+    ))}
+  </section>
+
+  <section class="wrap mt-24 md:mt-36">
+    <h2 class="mb-8 text-head">{words.home.onThisDay}</h2>
+    {onThisDay.length > 0 ? <PhotoGrid items={onThisDay} /> : <Empty text={words.home.nothingToday} seed={now} />}
+  </section>
+</Base>
+
+<script>
+  import '@/scripts/home'
+</script>
+
+<style>
+  .cover {
+    height: clamp(20rem, 72svh, 52rem);
+    overflow: hidden;
+  }
+  .cover :global(picture) {
+    height: 100%;
+    aspect-ratio: auto !important;
+  }
+  .cover.bare {
+    display: grid;
+    place-items: center;
+    background: #6e4d32;
+    color: #c9ae93;
+  }
+  .cover.bare > * {
+    grid-area: 1 / 1;
+  }
+  .cover.bare :global(svg) {
+    width: min(90vw, 70rem);
+  }
+  .cover.bare .placeholder {
+    align-self: start;
+    justify-self: end;
+    margin: 1.5rem var(--gutter);
+    color: #f6f0e4;
+    border-color: currentColor;
+  }
+
+  .bento {
+    display: grid;
+    border-top: 1px solid var(--color-ink);
+  }
+  .bento > div {
+    padding-block: 1.75rem;
+    border-bottom: 1px solid var(--color-edge);
+  }
+  @media (min-width: 64rem) {
+    .bento {
+      grid-template-columns: 5fr 4fr 4fr;
+      grid-template-areas: "birthdays album album" "birthdays story poll";
+    }
+    .bento .birthdays {
+      grid-area: birthdays;
+      padding-right: 2.5rem;
+    }
+    .album {
+      grid-area: album;
+    }
+    .story {
+      grid-area: story;
+    }
+    .poll {
+      grid-area: poll;
+    }
+    .bento > :not(.birthdays) {
+      padding-inline: 2.5rem;
+      border-left: 1px solid var(--color-edge);
+    }
+  }
+
+  .branch {
+    display: block;
+    padding-block: 1.25rem;
+    border-top: 1px solid var(--color-edge);
+    color: var(--branch);
+  }
+  .branch:hover {
+    background: color-mix(in srgb, var(--branch) 16%, transparent);
+  }
+  @media (min-width: 48rem) {
+    .branch > span {
+      padding-left: calc(var(--gutter) + var(--shift));
+    }
+  }
+</style>

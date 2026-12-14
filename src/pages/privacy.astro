@@ -1,0 +1,22 @@
+---
+import { t } from '@/i18n'
+import Base from '@/layouts/Base.astro'
+
+export const prerender = true
+
+const words = t(Astro.locals.locale)
+---
+
+<Base title={words.privacy.title} share="home">
+  <div class="wrap pt-10 md:pt-16">
+    <h1 class="text-head">{words.privacy.title}</h1>
+    <dl class="mt-10">
+      {words.privacy.sections.map(([title, text]) => (
+        <div class="grid gap-2 border-t border-edge py-6 md:grid-cols-[18rem_1fr]">
+          <dt class="font-display text-2xl">{title}</dt>
+          <dd class="measure">{text}</dd>
+        </div>
+      ))}
+    </dl>
+  </div>
+</Base>

@@ -1,0 +1,24 @@
+---
+import Kolam from '@/components/Kolam.astro'
+import { localPath, t } from '@/i18n'
+import Base from './Base.astro'
+
+interface Props {
+  title: string
+  text: string
+  seed: string
+}
+const { title, text, seed } = Astro.props
+const { locale } = Astro.locals
+---
+
+<Base title={title}>
+  <div class="wrap grid items-center gap-10 py-16 md:grid-cols-[2fr_1fr]">
+    <div class="measure">
+      <h1 class="text-head">{title}</h1>
+      <p class="mt-6 text-lead">{text}</p>
+      <p class="mt-8"><a class="button" href={localPath(locale, '/')}>{t(locale).errors.home}</a></p>
+    </div>
+    <Kolam seed={seed} radius={4} draw class="max-w-72 text-walnut" />
+  </div>
+</Base>

@@ -1,0 +1,111 @@
+---
+import { growTree, LEAF_PATH, TREE_VIEW } from '@/lib/tree-art'
+
+interface Person {
+  name: string
+  href: string
+}
+interface Props {
+  /** The grandparents first, then one list per branch. Leaves without a person are left unnamed. */
+  groups: (Person | null)[][]
+  label: string
+}
+const { groups, label } = Astro.props
+const { strokes, leaves } = growTree(groups)
+const color = (bough: number) => (bough < 0 ? 'var(--color-walnut)' : `var(--color-branch-${bough + 1})`)
+const named = leaves.some((leaf) => leaf.item)
+---
+
+<div class="growing">
+  <svg
+    viewBox={`0 0 ${TREE_VIEW.width} ${TREE_VIEW.height}`}
+    role={named ? 'group' : 'img'}
+    aria-label={label}
+  >
+    {
+      strokes.map((stroke) => (
+        <path class="stroke" d={stroke.d} pathLength="1" stroke={color(stroke.bough)} stroke-width={stroke.width} style={`--at:${stroke.at}`} />
+      ))
+    }
+    {
+      leaves.map(({ x, y, angle, bough, item }) => {
+        const leaf = (
+          <g transform={`translate(${x} ${y}) rotate(${angle})`}>
+            <path class="leaf" d={LEAF_PATH} style={`--leaf:${color(bough)}`} />
+            <circle cx="26" cy="-3" r="31" fill="transparent" />
+          </g>
+        )
+        return item ? (
+          <a href={item.href} aria-label={item.name}>
+            <title>{item.name}</title>
+            {leaf}
+          </a>
+        ) : (
+          leaf
+        )
+      })
+    }
+  </svg>
+</div>
+
+<style>
+  .growing {
+    view-timeline: --growing;
+  }
+  svg {
+    display: block;
+    width: 100%;
+    max-width: 52rem;
+    margin-inline: auto;
+    overflow: visible;
+  }
+  .stroke {
+    fill: none;
+    stroke-linecap: round;
+  }
+  .leaf {
+    fill: var(--leaf);
+    stroke: var(--color-paper);
+    stroke-width: 1.4;
+    transform-box: view-box;
+    transition: scale var(--quick) var(--ease-family);
+  }
+  a:is(:hover, :focus-visible) .leaf {
+    scale: 1.35;
+    fill: var(--color-kumkum);
+  }
+  a:focus-visible {
+    outline: none;
+  }
+  a:focus-visible circle {
+    stroke: var(--color-kumkum);
+    stroke-width: 4;
+  }
+
+  /* Draws itself from the roots up while it scrolls into view. Elsewhere the finished tree simply stands there. */
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .stroke {
+        stroke-dasharray: 1;
+        animation: grow linear both;
+        animation-timeline: --growing;
+        animation-range: entry calc(25% + var(--at) * 65%) entry calc(60% + var(--at) * 65%);
+      }
+      .leaf {
+        animation: open linear both;
+        animation-timeline: --growing;
+        animation-range: entry 88% cover 52%;
+      }
+    }
+  }
+  @keyframes grow {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+  @keyframes open {
+    from {
+      scale: 0;
+    }
+  }
+</style>

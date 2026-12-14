@@ -1,0 +1,19 @@
+---
+import { type Locale, localPath, t } from '@/i18n'
+import { list } from '@/server/repo'
+
+// Names appear on the public outline only for people an admin has made public. Grandchildren never are.
+interface Props {
+  locale: Locale
+}
+const { locale } = Astro.props
+const { viewer } = Astro.locals
+const names = (await list(null, 'members')).sort((a, b) => a.order - b.order)
+---
+
+{viewer && <p class="mb-6"><a class="button" href={localPath(locale, '/family-tree')}>{t(locale).tree.title}</a></p>}
+{names.length > 0 && (
+  <ul class="flex flex-wrap gap-x-8 gap-y-2">
+    {names.map((member) => <li class="name text-title">{member.displayName}</li>)}
+  </ul>
+)}

@@ -1,0 +1,111 @@
+---
+import Photo from '@/components/Photo.astro'
+import Upload from '@/components/Upload.astro'
+import { localPath, t } from '@/i18n'
+import Base from '@/layouts/Base.astro'
+import { toPhoto } from '@/server/photos'
+import { find, list } from '@/server/repo'
+
+const { locale, viewer } = Astro.locals
+const words = t(locale)
+const [member, media, albums] = await Promise.all([
+  viewer?.memberId ? find(viewer, 'members', viewer.memberId) : null,
+  list(viewer, 'media'),
+  list(viewer, 'albums'),
+])
+const mine = media
+  .filter((m) => m.uploadedBy === viewer?.uid)
+  .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+---
+
+<Base title={words.me.title}>
+  <div class="wrap pt-8 md:pt-14">
+    <h1 class="text-head">{member?.displayName ?? words.me.title}</h1>
+    <p class="label mt-2">{viewer?.email}</p>
+
+    <section class="mt-12 grid gap-8 border-t border-edge pt-8 md:grid-cols-12">
+      <div class="md:col-span-4">
+        <h2 class="text-title">{words.me.profile}</h2>
+        {member && <p class="mt-3"><a class="link" href={localPath(locale, `/members/${member.slug}`)}>{member.fullName}</a></p>}
+      </div>
+      <div class="md:col-span-8">
+        {member ? (
+          <form class="grid max-w-2xl gap-5" data-form="profile" data-after="keep" data-done={words.common.saved} data-failed={words.common.failed}>
+            <div class="field">
+              <label for="me-telugu">{words.me.teluguName}</label>
+              <input class="input" id="me-telugu" name="teluguName" lang="te" maxlength="120" value={member.teluguName} />
+            </div>
+            <div class="field">
+              <label for="me-bio">{words.me.bio}</label>
+              <textarea class="input" id="me-bio" name="bio" rows="7" maxlength="5000">{member.bio}</textarea>
+            </div>
+            <div class="field">
+              <label for="me-birth">{words.me.birthDate}</label>
+              <input class="input" id="me-birth" name="birthDate" inputmode="numeric" pattern="(\d{4}|-)-\d{2}-\d{2}" value={member.birthDate ?? ''} aria-describedby="me-birth-hint" />
+              <p class="label" id="me-birth-hint">{words.me.birthDateHint}</p>
+            </div>
+            <div class="field">
+              <label for="me-education">{words.members.education}</label>
+              <input class="input" id="me-education" name="education" maxlength="300" value={member.education} />
+            </div>
+            <div class="field">
+              <label for="me-profession">{words.members.profession}</label>
+              <input class="input" id="me-profession" name="profession" maxlength="300" value={member.profession} />
+            </div>
+            <div class="field">
+              <label for="me-city">{words.members.city}</label>
+              <input class="input" id="me-city" name="city" maxlength="120" value={member.city} />
+            </div>
+            <fieldset class="field">
+              <legend class="field-label mb-2">{words.me.visibility}</legend>
+              <div class="flex flex-wrap gap-2">
+                <label class="chip"><input type="radio" name="visibility" value="family" checked={member.visibility !== 'private'} class="accent-current" />{words.me.family}</label>
+                <label class="chip"><input type="radio" name="visibility" value="private" checked={member.visibility === 'private'} class="accent-current" />{words.me.private}</label>
+              </div>
+            </fieldset>
+            <button class="button w-fit">{words.common.save}</button>
+          </form>
+        ) : <p>{words.me.notLinked}</p>}
+      </div>
+    </section>
+
+    <section class="mt-16 grid gap-8 border-t border-edge pt-8 md:grid-cols-12">
+      <h2 class="text-title md:col-span-4">{words.me.uploads}</h2>
+      <div class="md:col-span-8">
+        <Upload albums={albums} />
+        {mine.length === 0 && <p class="mt-8 text-muted">{words.me.noUploads}</p>}
+        <ul class="mt-8 grid grid-cols-2 gap-5 sm:grid-cols-3">
+          {mine.map((m) => {
+            const photo = toPhoto(m)
+            return (
+              <li>
+                {photo && m.type === 'image' ? (
+                  <Photo photo={photo} alt={m.alt || m.caption} sizes="(min-width: 40rem) 14rem, 45vw" ratio="1" print />
+                ) : (
+                  <span class="print"><span class="picture grid aspect-square place-items-center p-3 text-center"><span class="label">{photo ? 'Video' : words.gallery.processing}</span></span></span>
+                )}
+                <p class="label mt-2">{words.me[m.status]}</p>
+                {m.reviewNote && <p class="mt-1">{m.reviewNote}</p>}
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+    </section>
+
+    <section class="mt-16 grid gap-8 border-t border-edge pt-8 md:grid-cols-12">
+      <h2 class="text-title md:col-span-4">{words.me.removal}</h2>
+      <form class="grid max-w-2xl gap-4 md:col-span-8" data-form="removal" data-done={words.common.saved} data-failed={words.common.failed}>
+        <div class="field">
+          <label for="me-removal">{words.me.removalHint}</label>
+          <textarea class="input" id="me-removal" name="what" rows="4" minlength="3" maxlength="1000" required></textarea>
+        </div>
+        <button class="button quiet w-fit">{words.common.send}</button>
+      </form>
+    </section>
+  </div>
+</Base>
+
+<script>
+  import '@/scripts/forms'
+</script>

@@ -1,0 +1,30 @@
+---
+import { type Locale, localPath, t } from '@/i18n'
+import { list } from '@/server/repo'
+import type { ERAS } from '@/shared/schemas'
+import Photo from './Photo.astro'
+
+// A server island: visitors get public stories, signed-in family get everything they may see.
+interface Props {
+  era: (typeof ERAS)[number]
+  locale: Locale
+}
+const { era, locale } = Astro.props
+const words = t(locale)
+const { viewer } = Astro.locals
+const stories = (await list(viewer, 'stories')).filter((story) => story.era === era)
+---
+
+{
+  stories.map((story) => (
+    <article class="grid gap-4">
+      {story.cover && <Photo photo={story.cover} alt="" sizes="(min-width: 64rem) 30rem, 90vw" print />}
+      <h3 class="text-title">
+        <a class="link" href={localPath(locale, `/stories/${story.slug}`)}>{story.title}</a>
+      </h3>
+      {story.excerpt ? <p class="text-lead">{story.excerpt}</p> : !story.body && <p><span class="placeholder">{words.common.addStory}</span></p>}
+      {story.marginNote && <p class="hand text-lead text-kumkum">{story.marginNote}</p>}
+    </article>
+  ))
+}
+{stories.length === 0 && <p>{viewer ? words.common.addStory : words.about.notPublic}</p>}

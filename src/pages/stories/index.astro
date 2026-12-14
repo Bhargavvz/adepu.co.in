@@ -1,0 +1,81 @@
+---
+import { getLiveCollection } from 'astro:content'
+import Empty from '@/components/Empty.astro'
+import Photo from '@/components/Photo.astro'
+import { localPath, t } from '@/i18n'
+import Base from '@/layouts/Base.astro'
+import { ERAS } from '@/shared/schemas'
+
+const { locale, viewer } = Astro.locals
+const words = t(locale)
+const { entries = [], error } = await getLiveCollection('stories', { viewer })
+if (error) throw error
+const stories = entries
+  .map((entry) => entry.data)
+  .filter((story) => story.status === 'published' || story.status === 'scheduled')
+  .sort((a, b) => ERAS.indexOf(a.era) - ERAS.indexOf(b.era) || a.createdAt.localeCompare(b.createdAt))
+const eraName = (era: (typeof ERAS)[number]) => (era === 'today' ? words.about.chapters.today : era)
+---
+
+<Base title={words.stories.title} share="stories">
+  <div class="wrap pt-8 md:pt-14">
+    <h1 class="name text-name">{words.stories.title}</h1>
+    {stories.length === 0 && <div class="mt-10"><Empty text={words.stories.none} seed="stories" /></div>}
+    <ol class="mt-12">
+      {stories.map((story, i) => (
+        <li class="border-t border-edge">
+          <a class:list={['item', { wide: story.cover && i % 2 === 0 }]} href={localPath(locale, `/stories/${story.slug}`)}>
+            <span class="era name text-head text-walnut">{eraName(story.era)}</span>
+            <span>
+              <span class="link block font-display text-title leading-tight">{story.title}</span>
+              {story.excerpt ? <span class="measure mt-3 block">{story.excerpt}</span> : !story.body && <span class="placeholder mt-3">{words.common.addStory}</span>}
+            </span>
+            {story.cover && <Photo photo={story.cover} alt="" sizes="(min-width: 48rem) 24vw, 92vw" ratio="4/3" print />}
+          </a>
+        </li>
+      ))}
+    </ol>
+
+    {viewer && (
+      <section class="mt-24 grid gap-8 md:grid-cols-12">
+        <h2 class="text-head md:col-span-5">{words.stories.write}</h2>
+        <form class="grid gap-5 md:col-span-7" data-form="story" data-done={words.common.waiting} data-failed={words.common.failed}>
+          <div class="field">
+            <label for="story-title">{words.stories.storyTitle}</label>
+            <input class="input" id="story-title" name="title" required maxlength="160" />
+          </div>
+          <div class="field">
+            <label for="story-era">{words.stories.when}</label>
+            <select class="input" id="story-era" name="era">{ERAS.map((era) => <option value={era}>{eraName(era)}</option>)}</select>
+          </div>
+          <div class="field">
+            <label for="story-text">{words.stories.text}</label>
+            <textarea class="input" id="story-text" name="text" rows="9" required maxlength="20000"></textarea>
+          </div>
+          <button class="button w-fit">{words.common.send}</button>
+        </form>
+      </section>
+    )}
+  </div>
+</Base>
+
+<script>
+  import '@/scripts/forms'
+</script>
+
+<style>
+  .item {
+    display: grid;
+    gap: 0.75rem 2rem;
+    padding-block: 1.75rem;
+  }
+  @media (min-width: 48rem) {
+    .item {
+      grid-template-columns: 15rem 1fr 14rem;
+      align-items: start;
+    }
+    .item.wide {
+      grid-template-columns: 15rem 1fr 22rem;
+    }
+  }
+</style>

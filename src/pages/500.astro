@@ -1,0 +1,10 @@
+---
+import { t } from '@/i18n'
+import Message from '@/layouts/Message.astro'
+
+export const prerender = true
+
+const { errors } = t(Astro.locals.locale)
+---
+
+<Message title={errors.serverTitle} text={errors.server} seed="500" />

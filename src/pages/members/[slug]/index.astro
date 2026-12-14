@@ -1,0 +1,201 @@
+---
+import Empty from '@/components/Empty.astro'
+import Icon from '@/components/Icon.astro'
+import Kolam from '@/components/Kolam.astro'
+import PhotoGrid from '@/components/PhotoGrid.astro'
+import Portrait from '@/components/Portrait.astro'
+import { kinScript, localPath, t } from '@/i18n'
+import Base from '@/layouts/Base.astro'
+import { loadPhotos } from '@/server/photos'
+import { list, loadFamily } from '@/server/repo'
+import { formatFamilyDate, parseFamilyDate } from '@/shared/dates'
+import type { KinGroups } from '@/shared/kinship'
+
+const { locale, viewer } = Astro.locals
+const words = t(locale)
+const to = (path: string) => localPath(locale, path)
+
+const { members, relationships, family, byId, colorOf } = await loadFamily(viewer)
+const member = members.find((m) => m.slug === Astro.params.slug)
+if (!member) return Astro.rewrite('/404')
+
+const [achievements, photos] = await Promise.all([list(viewer, 'achievements'), loadPhotos(viewer)])
+const mine = achievements
+  .filter((a) => a.memberId === member.id)
+  .sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999))
+const tagged = photos.filter((p) => p.people.some((person) => person.slug === member.slug))
+const color = colorOf.get(member.branchId ?? '') ?? 'var(--color-walnut)'
+const seed = member.kolamSeed || member.id
+
+const groups = family.groups(member.id)
+const order: (keyof KinGroups)[] = [
+  'parents',
+  'spouses',
+  'siblings',
+  'children',
+  'grandparents',
+  'grandchildren',
+  'auntsUncles',
+  'cousins',
+  'niecesNephews',
+  'inLaws',
+]
+const toYou = viewer?.memberId ? family.relate(viewer.memberId, member.id) : null
+
+const marriage = relationships.find(
+  (r) => r.type === 'spouseOf' && r.since && (r.from === member.id || r.to === member.id),
+)
+const partner = marriage && byId.get(marriage.from === member.id ? marriage.to : marriage.from)
+const life = [
+  member.birthDate && !member.birthDate.startsWith('--')
+    ? { year: parseFamilyDate(member.birthDate).year, text: words.members.birthday }
+    : null,
+  marriage?.since && !marriage.since.startsWith('--')
+    ? {
+        year: parseFamilyDate(marriage.since).year,
+        text: `${words.members.spouses} ${partner?.displayName ?? ''}`,
+      }
+    : null,
+  ...mine.map((a) => (a.year ? { year: a.year, text: a.title } : null)),
+  member.deathDate && !member.deathDate.startsWith('--')
+    ? { year: parseFamilyDate(member.deathDate).year, text: '†' }
+    : null,
+]
+  .filter((item) => item !== null)
+  .sort((a, b) => (a.year ?? 0) - (b.year ?? 0))
+
+const facts: [string, string][] = [
+  [words.members.birthday, member.birthDate ? formatFamilyDate(member.birthDate, locale) : ''],
+  [words.members.education, member.education],
+  [words.members.profession, member.profession],
+  [words.members.city, member.city],
+]
+const self = viewer?.memberId === member.id
+---
+
+<Base title={member.displayName}>
+  <header class="top" style={`--branch:${color}`}>
+    <div class="backdrop"><Kolam seed={seed} radius={5} draw /></div>
+    <div class="wrap relative grid gap-8 pt-8 md:grid-cols-12 md:pt-16">
+      <div class="md:order-last md:col-span-4">
+        <Portrait member={member} color={color} sizes="(min-width: 48rem) 30vw, 92vw" morph eager placeholder />
+      </div>
+      <div class="md:col-span-8 md:self-end">
+        <p class="label">{member.roleLabel}</p>
+        <h1 class="name mt-2 text-name">{member.displayName}</h1>
+        {member.teluguName && <p class="telugu mt-2 text-head text-walnut" lang="te">{member.teluguName}</p>}
+        <p class="mt-4 text-lead">{member.fullName}</p>
+        {toYou && (
+          <p class="hand mt-3 text-title text-kumkum">
+            {words.members.toYou}: {toYou.english}{toYou.telugu && `, ${locale === 'te' ? kinScript(toYou.telugu) : toYou.telugu}`}
+          </p>
+        )}
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap mt-12 grid gap-x-12 gap-y-14 md:grid-cols-12">
+    <section class="md:col-span-7">
+      {member.bio ? (
+        member.bio.split(/\n\s*\n/).map((paragraph) => <p class="mb-5 text-lead">{paragraph}</p>)
+      ) : self ? (
+        <a class="placeholder" href={to('/me')}>{words.common.addBio}</a>
+      ) : (
+        <span class="placeholder">{words.common.addBio}</span>
+      )}
+    </section>
+    <dl class="md:col-span-5">
+      {facts.map(([label, value]) => (
+        <div class="grid grid-cols-[8rem_1fr] gap-4 border-t border-edge py-3">
+          <dt class="label">{label}</dt>
+          <dd>{value || <span class="placeholder">{words.common.unknown}</span>}</dd>
+        </div>
+      ))}
+    </dl>
+  </div>
+
+  <section class="wrap mt-20">
+    <h2 class="mb-8 text-head">{words.members.relations}</h2>
+    {order.filter((key) => groups[key].length > 0).map((key) => (
+      <div class="grid gap-x-8 gap-y-2 border-t border-edge py-5 md:grid-cols-[16rem_1fr]">
+        <h3 class="label pt-1">{words.members[key]}</h3>
+        <ul class="grid gap-x-8 gap-y-4 sm:grid-cols-2 xl:grid-cols-3">
+          {groups[key].map((id) => {
+            const other = byId.get(id)
+            const kin = family.relate(member.id, id)
+            return other && (
+              <li>
+                <a class="link font-display text-2xl leading-tight" href={to(`/members/${other.slug}`)}>{other.displayName}</a>
+                {kin && (
+                  <span class="block text-muted">
+                    {kin.telugu && <strong class="mr-2 font-medium text-ink">{locale === 'te' ? kinScript(kin.telugu) : kin.telugu}</strong>}
+                    {kin.english}
+                  </span>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+    ))}
+  </section>
+
+  <section class="wrap mt-20 grid gap-12 md:grid-cols-2">
+    <div>
+      <h2 class="mb-6 text-title">{words.members.life}</h2>
+      {life.length > 0 ? (
+        <ol class="life" style={`--branch:${color}`}>
+          {life.map((item) => <li><span class="label">{item.year}</span><span>{item.text}</span></li>)}
+        </ol>
+      ) : <p class="text-muted">{words.members.noLife}</p>}
+    </div>
+    <div>
+      <h2 class="mb-6 text-title">{words.achievements.title}</h2>
+      {mine.length > 0 ? (
+        <ul class="grid gap-4">
+          {mine.map((a) => (
+            <li>
+              <span class="label">{a.year ?? words.achievements.noYear}</span>
+              <span class="block font-display text-2xl">{a.title}</span>
+              {a.description && <span class="text-muted">{a.description}</span>}
+            </li>
+          ))}
+        </ul>
+      ) : <p class="text-muted">{words.achievements.none}</p>}
+    </div>
+  </section>
+
+  <section class="wrap mt-20">
+    <h2 class="mb-8 text-head">{words.members.tagged}</h2>
+    {tagged.length > 0 ? <PhotoGrid items={tagged} /> : <Empty text={words.members.noTagged} seed={member.id} />}
+    <p class="mt-10">
+      <a class="button quiet" href={to(`/members/${member.slug}/card`)}><Icon name="print" />{words.members.card}</a>
+    </p>
+  </section>
+</Base>
+
+<style>
+  .top {
+    position: relative;
+    overflow: hidden;
+    padding-bottom: 2rem;
+    border-bottom: 3px solid var(--branch);
+  }
+  .backdrop {
+    position: absolute;
+    inset: -20% auto auto 18%;
+    width: min(90vw, 64rem);
+    color: var(--branch);
+    opacity: 0.2;
+    pointer-events: none;
+  }
+  .life {
+    border-left: 3px solid var(--branch);
+  }
+  .life li {
+    display: grid;
+    grid-template-columns: 4rem 1fr;
+    align-items: baseline;
+    padding: 0 0 1.25rem 1.25rem;
+  }
+</style>

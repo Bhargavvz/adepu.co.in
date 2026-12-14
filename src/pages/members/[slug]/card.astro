@@ -1,0 +1,68 @@
+---
+import QRCode from 'qrcode'
+import Icon from '@/components/Icon.astro'
+import Kolam from '@/components/Kolam.astro'
+import { localPath, t } from '@/i18n'
+import Base from '@/layouts/Base.astro'
+import { findBySlug, loadFamily } from '@/server/repo'
+
+const { locale, viewer } = Astro.locals
+const words = t(locale)
+const member = await findBySlug(viewer, 'members', Astro.params.slug ?? '')
+if (!member) return Astro.rewrite('/404')
+
+const { colorOf } = await loadFamily(viewer)
+// The code only holds the page address. Whoever scans it still has to sign in.
+const address = new URL(`/members/${member.slug}`, Astro.site).href
+const { modules } = QRCode.create(address, { errorCorrectionLevel: 'M' })
+let squares = ''
+for (let y = 0; y < modules.size; y++)
+  for (let x = 0; x < modules.size; x++) if (modules.get(y, x)) squares += `M${x} ${y}h1v1h-1z`
+---
+
+<Base title={member.displayName} bare>
+  <div class="wrap py-10">
+    <p class="no-print mb-8 flex flex-wrap gap-3">
+      <a class="button quiet" href={localPath(locale, `/members/${member.slug}`)}><Icon name="left" />{words.common.back}</a>
+      <button type="button" class="button" data-print><Icon name="print" />{words.members.card}</button>
+    </p>
+    <div class="card" style={`--branch:${colorOf.get(member.branchId ?? '') ?? '#6e4d32'}`}>
+      <div class="kolam-side"><Kolam seed={member.kolamSeed || member.id} radius={4} /></div>
+      <div class="flex flex-col justify-between p-6">
+        <h1 class="name text-4xl">{member.displayName}</h1>
+        <svg class="w-28" viewBox={`-2 -2 ${modules.size + 4} ${modules.size + 4}`} role="img" aria-label={`QR: ${address}`}>
+          <path d={squares} fill="#1f1a14"></path>
+        </svg>
+      </div>
+    </div>
+  </div>
+</Base>
+
+<script>
+  document.querySelector('[data-print]')?.addEventListener('click', () => print())
+</script>
+
+<style>
+  /* A postcard, 148 by 105 mm. It prints on white, so it always uses the daytime colours. */
+  .card {
+    color-scheme: light;
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+    width: 148mm;
+    max-width: 100%;
+    aspect-ratio: 148 / 105;
+    background: #fffdf8;
+    color: #1f1a14;
+    border: 1px solid var(--branch);
+  }
+  .kolam-side {
+    display: grid;
+    place-items: center;
+    padding: 6%;
+    color: var(--branch);
+    border-right: 1px solid var(--branch);
+  }
+  .kolam-side :global(svg) {
+    width: 100%;
+  }
+</style>

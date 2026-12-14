@@ -1,0 +1,16 @@
+---
+import App from '@/admin/App'
+import Base from '@/layouts/Base.astro'
+import { allowFirebase } from '@/lib/csp'
+
+allowFirebase(Astro)
+const { viewer } = Astro.locals
+---
+
+<Base title="Admin" bare>
+  {viewer && (
+    <App client:only="react" role={viewer.role} email={viewer.email}>
+      <p slot="fallback" class="p-8">Loading the admin…</p>
+    </App>
+  )}
+</Base>

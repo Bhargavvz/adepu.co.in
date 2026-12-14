@@ -1,0 +1,80 @@
+---
+import { t } from '@/i18n'
+import { allowFirebase } from '@/lib/csp'
+import { IMAGE_TYPES, VIDEO_TYPES } from '@/shared/schemas'
+import Icon from './Icon.astro'
+
+interface Props {
+  albums: { id: string; title: string }[]
+  albumId?: string
+}
+const { albums, albumId } = Astro.props
+allowFirebase(Astro)
+const words = t(Astro.locals.locale)
+---
+
+<form class="grid max-w-xl gap-4 border border-dashed border-muted p-5" data-upload data-done={words.common.waiting} data-failed={words.common.failed}>
+  <div class="field">
+    <label for="upload-files">{words.gallery.upload}</label>
+    <input class="input" id="upload-files" name="files" type="file" multiple required accept={[...IMAGE_TYPES, ...VIDEO_TYPES].join(',')} aria-describedby="upload-hint" />
+    <p id="upload-hint" class="label">{words.gallery.uploadHint}</p>
+  </div>
+  {albumId ? (
+    <input type="hidden" name="albumId" value={albumId} />
+  ) : (
+    <div class="field">
+      <label for="upload-album">{words.gallery.title}</label>
+      <select class="input" id="upload-album" name="albumId">
+        {albums.map((album) => <option value={album.id}>{album.title}</option>)}
+      </select>
+    </div>
+  )}
+  <button class="button w-fit"><Icon name="upload" />{words.gallery.upload}</button>
+  <ul class="grid gap-2" data-progress></ul>
+</form>
+
+<script>
+  import { notice } from '@/scripts/notice'
+
+  for (const form of document.querySelectorAll<HTMLFormElement>('[data-upload]')) {
+    const bars = form.querySelector('[data-progress]') as HTMLElement
+    const button = form.querySelector('button') as HTMLButtonElement
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault()
+      const data = new FormData(form)
+      const files = data.getAll('files') as File[]
+      const { uploadFile } = await import('@/lib/upload')
+      button.disabled = true
+      bars.replaceChildren()
+      let failures = 0
+      for (const file of files) {
+        const row = document.createElement('li')
+        const label = document.createElement('label')
+        const bar = document.createElement('progress')
+        label.className = 'label block'
+        bar.className = 'block w-full'
+        bar.max = 1
+        bar.value = 0
+        label.append(file.name, bar)
+        row.append(label)
+        bars.append(row)
+        try {
+          await uploadFile(file, String(data.get('albumId') || '') || null, (part) => {
+            bar.value = part
+          })
+        } catch (error) {
+          failures++
+          const reason = document.createElement('p')
+          reason.className = 'error'
+          reason.textContent = error instanceof Error ? error.message : (form.dataset.failed ?? '')
+          row.append(reason)
+        }
+      }
+      button.disabled = false
+      if (failures === 0) {
+        form.reset()
+        notice(form.dataset.done ?? '')
+      }
+    })
+  }
+</script>

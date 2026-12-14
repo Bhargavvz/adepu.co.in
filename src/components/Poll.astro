@@ -1,0 +1,28 @@
+---
+import { t } from '@/i18n'
+import type { Doc } from '@/shared/schemas'
+
+interface Props {
+  poll: Doc<'polls'>
+  voted: boolean
+}
+const { poll, voted } = Astro.props
+const words = t(Astro.locals.locale)
+---
+
+<form data-form="vote" data-after="reload" data-done={words.fun.voted} data-failed={words.common.failed}>
+  <input type="hidden" name="pollId" value={poll.id} />
+  <fieldset disabled={voted}>
+    <legend class="mb-4 font-display text-2xl leading-tight">{poll.question}</legend>
+    <div class="flex flex-wrap gap-2">
+      {poll.options.map((option, i) => (
+        <label class="chip"><input type="radio" name="option" value={i} required class="accent-current" />{option}</label>
+      ))}
+    </div>
+  </fieldset>
+  {voted ? <p class="mt-4 text-muted">{words.fun.voted}</p> : <button class="button mt-4">{words.fun.vote}</button>}
+</form>
+
+<script>
+  import '@/scripts/forms'
+</script>

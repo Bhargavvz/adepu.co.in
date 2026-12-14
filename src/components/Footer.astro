@@ -1,0 +1,35 @@
+---
+import { localPath, t } from '@/i18n'
+
+const { locale } = Astro.locals
+const words = t(locale)
+---
+
+<footer class="no-print mt-24 overflow-hidden border-t border-edge">
+  <svg class="roots" viewBox="0 0 1200 130" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+    <path d="M600 0q-6 46-92 58T300 92 92 112M600 0q2 60-60 78T418 126M600 0q-2 70-14 130M600 0q6 60 40 84t84 44M600 0q10 44 100 56t190 30 218 30M508 58q-60-4-112 12M700 56q70-8 130 6M540 78q-20 30-52 46M640 84q4 24 0 44"></path>
+  </svg>
+  <div class="wrap grid gap-6 pb-10 sm:grid-cols-[1fr_auto] sm:items-end">
+    <p>
+      <span class="name text-4xl">Adepu</span>
+      <span class="telugu ml-2 text-2xl text-muted" lang="te">ఆదెపు</span>
+      <span class="hand mt-1 block text-xl">{words.home.since}, {words.home.place}</span>
+    </p>
+    <nav class="flex flex-wrap gap-x-6" aria-label={words.nav.more}>
+      <a class="link inline-flex min-h-11 items-center" href={localPath(locale, '/about')}>{words.nav.about}</a>
+      <a class="link inline-flex min-h-11 items-center" href={localPath(locale, '/privacy')}>{words.nav.privacy}</a>
+    </nav>
+  </div>
+</footer>
+
+<style>
+  .roots {
+    display: block;
+    width: 100%;
+    height: clamp(5rem, 11vw, 9rem);
+    fill: none;
+    stroke: var(--color-walnut);
+    stroke-width: 3;
+    stroke-linecap: round;
+  }
+</style>

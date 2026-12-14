@@ -1,0 +1,35 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isMember() {
+      return request.auth != null && request.auth.token.get('role', '') in ['member', 'editor', 'admin', 'owner'];
+    }
+    function mediaDoc(id) {
+      return firestore.get(/databases/(default)/documents/media/$(id)).data;
+    }
+    function isImage() {
+      return request.resource.contentType.matches('image/(jpeg|png|webp|avif|heic|heif)')
+        && request.resource.size <= 25 * 1024 * 1024;
+    }
+    function isVideo() {
+      return request.resource.contentType.matches('video/(mp4|quicktime|webm)')
+        && request.resource.size <= 200 * 1024 * 1024;
+    }
+
+    // Originals go up once, into the uploader's own folder, for a media document they made.
+    // Nobody can read them from here: the site hands out short-lived links after its own checks.
+    match /originals/{uid}/{mediaId} {
+      allow create: if isMember() && request.auth.uid == uid
+        && mediaDoc(mediaId).uploadedBy == uid
+        && mediaDoc(mediaId).processing == 'waiting'
+        && ((mediaDoc(mediaId).type == 'image' && isImage()) || (mediaDoc(mediaId).type == 'video' && isVideo()));
+    }
+
+    // Written by the onMediaUploaded function only.
+    match /media/{id}/{file} {
+      allow read: if mediaDoc(id).deletedAt == null && mediaDoc(id).status == 'approved'
+        && (mediaDoc(id).visibility == 'public' || (isMember() && mediaDoc(id).visibility == 'family'));
+    }
+  }
+}

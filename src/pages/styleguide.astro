@@ -1,0 +1,144 @@
+---
+import Countdown from '@/components/Countdown.astro'
+import Empty from '@/components/Empty.astro'
+import GrowingTree from '@/components/GrowingTree.astro'
+import Icon from '@/components/Icon.astro'
+import Kolam from '@/components/Kolam.astro'
+import Portrait from '@/components/Portrait.astro'
+import Base from '@/layouts/Base.astro'
+import { type IconName, icons } from '@/lib/icons'
+import { loadFamily } from '@/server/repo'
+import { FESTIVALS } from '@/shared/schemas'
+
+const { members, branches, colorOf } = await loadFamily(Astro.locals.viewer)
+const colors = ['paper', 'sheet', 'ink', 'muted', 'edge', 'walnut', 'gold', 'kumkum', 'turmeric', 'accent']
+const types = [
+  ['text-name name', 'Neeharika', 'Fraunces, SOFT 100, WONK 1. Names only.'],
+  ['text-head font-display', 'How it all began', 'Fraunces. Page titles.'],
+  ['text-title font-display', 'The first generation grows up', 'Fraunces. Section titles.'],
+  ['text-lead', 'Two people in 1975, twenty-three today.', 'General Sans. Opening lines.'],
+  ['', 'Body text runs at 17 to 19 pixels and stays under 38rem wide.', 'General Sans. Body.'],
+  ['label', '15 May, 1975 to now, 23 members', 'Fragment Mono. Dates, labels, numbers.'],
+  ['telugu text-head', 'ఆదెపు కుటుంబం', 'Tiro Telugu. Telugu titles.'],
+  [
+    'hand text-title',
+    'Since 1975',
+    'Family handwriting. Captions, dates, margin notes. Fraunces italic stands in until the font file arrives.',
+  ],
+] as const
+---
+
+<Base title="Style guide">
+  <div class="wrap grid gap-20 pt-10">
+    <header>
+      <h1 class="text-head">The Living Heirloom</h1>
+      <p class="measure mt-3 text-lead">Every token, component and motion sample the site uses. Only owners see this page.</p>
+    </header>
+
+    <section>
+      <h2 class="mb-6 text-title">Colour</h2>
+      <ul class="grid grid-cols-2 gap-4 sm:grid-cols-5">
+        {colors.map((name) => (
+          <li><span class="block h-24 border border-edge" style={`background:var(--color-${name})`}></span><span class="label">{name}</span></li>
+        ))}
+        {branches.map((branch, i) => (
+          <li><span class="block h-24 border border-edge" style={`background:var(--color-branch-${i + 1})`}></span><span class="label">{branch.name}</span></li>
+        ))}
+      </ul>
+      <p class="measure mt-6">Gold and the branch colours are for lines, fills and underlines. On paper they fall below 4.5:1, so text never uses them.</p>
+    </section>
+
+    <section>
+      <h2 class="mb-6 text-title">Type</h2>
+      {types.map(([style, sample, use]) => (
+        <div class="grid gap-2 border-t border-edge py-5">
+          <p class={style} lang={style.includes('telugu') ? 'te' : undefined}>{sample}</p>
+          <p class="label">{use}</p>
+        </div>
+      ))}
+    </section>
+
+    <section>
+      <h2 class="mb-6 text-title">Name kolams</h2>
+      <ul class="grid grid-cols-3 gap-6 sm:grid-cols-5 lg:grid-cols-8">
+        {members.map((m) => (
+          <li><Kolam seed={m.kolamSeed || m.id} color={colorOf.get(m.branchId ?? '') ?? 'var(--color-walnut)'} draw /><span class="label">{m.displayName}</span></li>
+        ))}
+      </ul>
+    </section>
+
+    <section>
+      <h2 class="mb-6 text-title">Controls</h2>
+      <div class="flex flex-wrap items-center gap-3">
+        <button class="button" type="button">Save</button>
+        <button class="button quiet" type="button">Back</button>
+        <button class="button danger" type="button">Delete</button>
+        <button class="button" type="button" disabled>Saving</button>
+        <button class="chip" type="button" aria-pressed="true">Everyone</button>
+        <button class="chip" type="button" aria-pressed="false">Jaya</button>
+        <a class="link" href="#content">A link</a>
+        <span class="placeholder">Add bio</span>
+        <Countdown days={0} /><Countdown days={12} />
+      </div>
+      <div class="mt-8 grid max-w-xl gap-5">
+        <div class="field"><label for="sg-a">City</label><input class="input" id="sg-a" value="Hyderabad" /></div>
+        <div class="field">
+          <label for="sg-b">Birthday</label>
+          <input class="input" id="sg-b" value="20 July" aria-invalid="true" aria-describedby="sg-b-e" />
+          <p class="error" id="sg-b-e">Use YYYY-MM-DD, or --MM-DD without a year</p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2 class="mb-6 text-title">Icons</h2>
+      <ul class="flex flex-wrap gap-6">
+        {(Object.keys(icons) as IconName[]).map((name) => <li class="grid justify-items-center gap-1"><Icon name={name} size={30} /><span class="label">{name}</span></li>)}
+      </ul>
+    </section>
+
+    <section>
+      <h2 class="mb-6 text-title">Prints and empty states</h2>
+      <div class="grid max-w-3xl grid-cols-3 gap-8">
+        {members.slice(0, 3).map((m) => <Portrait member={m} color={colorOf.get(m.branchId ?? '')} sizes="20vw" placeholder />)}
+      </div>
+      <div class="mt-10"><Empty text="This album is waiting for its first photo." /></div>
+    </section>
+
+    <section>
+      <h2 class="mb-6 text-title">Festival colours</h2>
+      <ul class="grid gap-4 sm:grid-cols-4">
+        {FESTIVALS.map((festival) => (
+          <li class="border-b-4 pb-3 capitalize" data-swatch={festival}>{festival}</li>
+        ))}
+      </ul>
+    </section>
+
+    <section>
+      <h2 class="mb-2 text-title">The growing tree</h2>
+      <p class="mb-6 text-muted">Scroll to draw it. With reduced motion it is simply there.</p>
+      <GrowingTree
+        label="Sample tree"
+        groups={[
+          members.filter((m) => m.generation === 1),
+          ...branches.map((b) => members.filter((m) => m.branchId === b.id)),
+        ].map((group) => group.map((m) => ({ name: m.displayName, href: `/members/${m.slug}` })))}
+      />
+    </section>
+  </div>
+</Base>
+
+<style>
+  [data-swatch="sankranti"] {
+    border-color: light-dark(#4f7a2b, #a4c46e);
+  }
+  [data-swatch="ugadi"] {
+    border-color: light-dark(#5f7a1f, #b9c75a);
+  }
+  [data-swatch="dasara"] {
+    border-color: light-dark(#9e2a2b, #ec9488);
+  }
+  [data-swatch="diwali"] {
+    border-color: light-dark(#b3720c, #f0b840);
+  }
+</style>

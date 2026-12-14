@@ -1,0 +1,43 @@
+---
+import { type Locale, localPath, t } from '@/i18n'
+import { upcoming } from '@/server/calendar'
+import { loadFamily } from '@/server/repo'
+import { formatFamilyDate } from '@/shared/dates'
+import Countdown from './Countdown.astro'
+import Kolam from './Kolam.astro'
+
+// A server island, so the rest of the home page never waits for it. Islands load from their own address,
+// which is why the language arrives as a prop.
+interface Props {
+  locale: Locale
+}
+const { locale } = Astro.props
+Astro.locals.locale = locale
+const { viewer } = Astro.locals
+const words = t(locale)
+const { byId, colorOf } = await loadFamily(viewer)
+const soon = viewer ? (await upcoming(viewer, 30)).filter((item) => item.kind === 'birthday') : []
+---
+
+{soon.length === 0 && <p>{words.home.noBirthdays}</p>}
+<ul class="grid gap-5">
+  {soon.map((item) => {
+    const member = byId.get(item.memberIds[0] ?? '')
+    return member && (
+      <li>
+        <a
+          class="group flex items-center gap-4"
+          href={localPath(locale, `/members/${member.slug}`)}
+          data-birthday={item.daysAway === 0 ? '' : undefined}
+        >
+          <Kolam seed={member.kolamSeed || member.id} color={colorOf.get(member.branchId ?? '')} radius={2} class="w-16 shrink-0" />
+          <span>
+            <span class="name block text-title group-hover:text-kumkum">{member.displayName}</span>
+            <span class="label mr-2">{formatFamilyDate(item.date, locale)}</span>
+            <Countdown days={item.daysAway} />
+          </span>
+        </a>
+      </li>
+    )
+  })}
+</ul>

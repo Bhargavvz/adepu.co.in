@@ -1,0 +1,109 @@
+---
+import Photo from '@/components/Photo.astro'
+import { t } from '@/i18n'
+import Base from '@/layouts/Base.astro'
+import { byOrder, list } from '@/server/repo'
+import { imageUrl, mediaIdOf } from '@/shared/images'
+
+const { locale, viewer } = Astro.locals
+const words = t(locale)
+const items = (await list(viewer, 'archiveItems')).sort(byOrder)
+---
+
+<Base title={words.archive.title}>
+  <div class="wrap pt-8 md:pt-14">
+    <h1 class="text-head">{words.archive.title}</h1>
+    <p class="measure mt-4 text-lead">{words.archive.intro}</p>
+    <ul class="drawer mt-12">
+      {items.map((item, i) => (
+        <li class="specimen">
+          <div class="tray">
+            {item.scans.length > 0 ? (
+              <div class="scans" data-lightbox>
+                {item.scans.map((scan, n) => (
+                  <a
+                    href={imageUrl(scan.path, scan.w, 2400)}
+                    aria-label={`${words.archive.open}: ${item.title} ${n + 1}`}
+                    class={n > 0 ? 'sr-only' : undefined}
+                    data-photo={JSON.stringify({
+                      id: mediaIdOf(scan.path),
+                      type: 'image',
+                      photo: scan,
+                      alt: `${item.title} ${n + 1}`,
+                      caption: item.title,
+                      takenAt: null,
+                      people: [],
+                    })}
+                  >
+                    <Photo photo={scan} alt="" sizes="(min-width: 64rem) 26vw, (min-width: 40rem) 45vw, 90vw" />
+                  </a>
+                ))}
+              </div>
+            ) : (
+              <span class="placeholder">{words.archive.noScan}</span>
+            )}
+          </div>
+          <div class="tag">
+            <p class="label">{String(i + 1).padStart(3, '0')} / {item.kind}{item.scans.length > 1 && ` / ${item.scans.length}`}</p>
+            <h2 class="mt-1 text-2xl">{item.title}</h2>
+            {item.dateLabel && <p class="hand mt-1 text-xl text-kumkum">{item.dateLabel}</p>}
+            {item.description && <p class="mt-2 text-muted">{item.description}</p>}
+          </div>
+        </li>
+      ))}
+    </ul>
+  </div>
+</Base>
+
+<script>
+  import '@/scripts/lightbox-links'
+</script>
+
+<style>
+  /* One shallow wooden drawer, divided into trays of uneven width. */
+  .drawer {
+    display: grid;
+    gap: 3px;
+    padding: 3px;
+    background: var(--color-walnut);
+  }
+  .specimen {
+    display: flex;
+    flex-direction: column;
+    background: var(--color-paper);
+  }
+  .tray {
+    display: grid;
+    flex: 1;
+    place-items: center;
+    min-height: 13rem;
+    padding: 1.5rem;
+    background: color-mix(in srgb, var(--color-walnut) 12%, var(--color-paper));
+  }
+  .scans {
+    width: 100%;
+  }
+  .tag {
+    padding: 1rem 1.25rem 1.5rem;
+    border-top: 1px solid var(--color-walnut);
+  }
+  @media (min-width: 40rem) {
+    .drawer {
+      grid-template-columns: repeat(6, 1fr);
+    }
+    .specimen {
+      grid-column: span 3;
+    }
+  }
+  @media (min-width: 64rem) {
+    .specimen {
+      grid-column: span 2;
+    }
+    .specimen:nth-child(5n + 1) {
+      grid-column: span 3;
+    }
+    .specimen:nth-child(5n + 2) {
+      grid-column: span 3;
+    }
+  }
+</style>

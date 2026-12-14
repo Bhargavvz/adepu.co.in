@@ -1,0 +1,84 @@
+---
+import Empty from '@/components/Empty.astro'
+import Kolam from '@/components/Kolam.astro'
+import PhotoGrid from '@/components/PhotoGrid.astro'
+import Portrait from '@/components/Portrait.astro'
+import { localPath, t } from '@/i18n'
+import Base from '@/layouts/Base.astro'
+import { loadPhotos } from '@/server/photos'
+import { loadFamily } from '@/server/repo'
+
+const { locale, viewer } = Astro.locals
+const words = t(locale)
+const to = (path: string) => localPath(locale, path)
+
+const [{ members, branches }, photos] = await Promise.all([loadFamily(viewer), loadPhotos(viewer)])
+const index = branches.findIndex((b) => b.slug === Astro.params.slug)
+const branch = branches[index]
+if (!branch) return Astro.rewrite('/404')
+
+const people = members.filter((m) => m.branchId === branch.id)
+const couple = people.filter((m) => m.id === branch.founderId || m.id === branch.spouseId)
+const children = people.filter((m) => !couple.includes(m))
+const slugs = new Set(people.map((m) => m.slug))
+const pictures = photos.filter((p) => p.people.some((person) => slugs.has(person.slug)))
+const next = branches[(index + 1) % branches.length]
+---
+
+<Base title={branch.name}>
+  <div style={`--branch:var(--color-branch-${index + 1})`}>
+    <header class="head">
+      <div class="wrap grid items-center gap-8 py-10 md:grid-cols-[minmax(0,1fr)_20rem] md:py-16">
+        <div>
+          <p class="label">{words.common.branch} {index + 1}</p>
+          <h1 class="name mt-3 text-[clamp(2.75rem,1rem+6.6vw,7rem)]">{branch.name}</h1>
+        </div>
+        <div class="max-w-48 md:max-w-none"><Kolam seed={branch.founderId} radius={4} draw color="var(--branch)" /></div>
+      </div>
+    </header>
+
+    <section class="wrap mt-12 grid gap-8 sm:grid-cols-2 md:gap-16">
+      {couple.map((m, i) => (
+        <a class:list={['block', { 'md:mt-24': i === 1 }]} href={to(`/members/${m.slug}`)}>
+          <Portrait member={m} color={branch.color} sizes="(min-width: 40rem) 44vw, 92vw" morph eager placeholder />
+          <span class="name mt-4 block text-head">{m.displayName}</span>
+          <span class="label">{m.roleLabel}</span>
+        </a>
+      ))}
+    </section>
+
+    {children.length > 0 && (
+      <section class="wrap mt-20">
+        <h2 class="mb-8 text-title">{words.members.children}</h2>
+        <ul class="grid grid-cols-2 gap-6 md:grid-cols-3">
+          {children.map((m) => (
+            <li>
+              <a href={to(`/members/${m.slug}`)}>
+                <Portrait member={m} color={branch.color} sizes="(min-width: 48rem) 28vw, 45vw" morph placeholder />
+                <span class="name mt-3 block text-title">{m.displayName}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    <section class="wrap mt-20">
+      <h2 class="mb-8 text-title">{words.members.tagged}</h2>
+      {pictures.length > 0 ? <PhotoGrid items={pictures} /> : <Empty text={words.members.noTagged} seed={branch.id} />}
+    </section>
+
+    {next && (
+      <p class="wrap mt-20 border-t border-edge pt-6">
+        <a class="link name text-head" href={to(`/branches/${next.slug}`)}>{next.name}</a>
+      </p>
+    )}
+  </div>
+</Base>
+
+<style>
+  .head {
+    background: color-mix(in srgb, var(--branch) 18%, transparent);
+    border-bottom: 3px solid var(--branch);
+  }
+</style>

@@ -1,0 +1,93 @@
+---
+import Empty from '@/components/Empty.astro'
+import Photo from '@/components/Photo.astro'
+import { localPath, t } from '@/i18n'
+import Base from '@/layouts/Base.astro'
+import { richTextToHtml } from '@/lib/rich-text'
+import { list, loadFamily } from '@/server/repo'
+
+const { locale, viewer } = Astro.locals
+const words = t(locale)
+const [recipes, { byId }] = await Promise.all([list(viewer, 'recipes'), loadFamily(viewer)])
+recipes.sort((a, b) => a.title.localeCompare(b.title))
+---
+
+<Base title={words.recipes.title}>
+  <div class="wrap pt-8 md:pt-14">
+    <h1 class="text-head">{words.recipes.title}</h1>
+    <p class="measure mt-4 text-lead">{words.recipes.intro}</p>
+    {recipes.length === 0 && <div class="mt-10"><Empty text={words.recipes.none} seed="recipes" /></div>}
+    <div class="mt-10">
+      {recipes.map((recipe) => {
+        const cook = recipe.by ? byId.get(recipe.by) : undefined
+        return (
+          <details class="recipe" id={recipe.slug}>
+            <summary>
+              <span class="font-display text-title leading-tight">{recipe.title}</span>
+              {recipe.teluguTitle && <span class="telugu text-2xl text-walnut" lang="te">{recipe.teluguTitle}</span>}
+              {recipe.festival && <span class="label capitalize">{recipe.festival}</span>}
+            </summary>
+            <div class="grid gap-8 pb-10 md:grid-cols-[20rem_1fr]">
+              <div>
+                {recipe.cover && <Photo photo={recipe.cover} alt={recipe.title} sizes="(min-width: 48rem) 20rem, 92vw" print class="mb-6" />}
+                {cook && <p class="hand mb-4 text-xl"><a href={localPath(locale, `/members/${cook.slug}`)}>{cook.displayName}</a></p>}
+                {recipe.serves && <p class="label mb-4">{words.recipes.serves} {recipe.serves}</p>}
+                <h2 class="mb-2 text-2xl">{words.recipes.ingredients}</h2>
+                <ul class="list-disc pl-5">
+                  {recipe.ingredients.split('\n').filter((line) => line.trim()).map((line) => <li>{line}</li>)}
+                </ul>
+              </div>
+              <div class="method">
+                <h2 class="mb-2 text-2xl">{words.recipes.method}</h2>
+                <Fragment set:html={richTextToHtml(recipe.method)} />
+              </div>
+            </div>
+          </details>
+        )
+      })}
+    </div>
+  </div>
+</Base>
+
+<script>
+  // Opens the recipe someone followed a link to.
+  const target = location.hash ? document.getElementById(location.hash.slice(1)) : null
+  if (target instanceof HTMLDetailsElement) target.open = true
+</script>
+
+<style>
+  .recipe {
+    border-top: 1px solid var(--color-edge);
+  }
+  .recipe summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 1.25rem;
+    padding-block: 1.25rem;
+    list-style: none;
+  }
+  .recipe summary::-webkit-details-marker {
+    display: none;
+  }
+  .recipe summary::after {
+    content: "+";
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: 1.5rem;
+  }
+  .recipe[open] summary::after {
+    content: "\2212";
+  }
+  .method :global(:is(p, ol, ul)) {
+    margin-top: 0.9em;
+  }
+  .method :global(ol) {
+    list-style: decimal;
+    padding-left: 1.4em;
+  }
+  .method :global(ul) {
+    list-style: disc;
+    padding-left: 1.4em;
+  }
+</style>

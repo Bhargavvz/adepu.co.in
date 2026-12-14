@@ -1,0 +1,27 @@
+---
+import Empty from '@/components/Empty.astro'
+import PhotoGrid from '@/components/PhotoGrid.astro'
+import Upload from '@/components/Upload.astro'
+import { localPath, t } from '@/i18n'
+import Base from '@/layouts/Base.astro'
+import { loadPhotos } from '@/server/photos'
+import { findBySlug } from '@/server/repo'
+
+const { locale, viewer } = Astro.locals
+const words = t(locale)
+const album = await findBySlug(viewer, 'albums', Astro.params.album ?? '')
+if (!album) return Astro.rewrite('/404')
+const photos = (await loadPhotos(viewer)).filter((p) => p.albumId === album.id)
+---
+
+<Base title={album.title}>
+  <div class="wrap pt-8 md:pt-14">
+    <p><a class="link inline-flex min-h-11 items-center" href={localPath(locale, '/gallery')}>{words.gallery.title}</a></p>
+    <h1 class="text-head">{album.title}</h1>
+    <p class="label mt-3">{words.common.photos(photos.length)}</p>
+    <div class="mt-10">
+      {photos.length > 0 ? <PhotoGrid items={photos} /> : <Empty text={words.gallery.emptyAlbum} seed={album.id} />}
+    </div>
+    <div class="mt-16"><Upload albums={[]} albumId={album.id} /></div>
+  </div>
+</Base>
